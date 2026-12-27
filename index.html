@@ -48,16 +48,15 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
 #pvBar #pvExit{margin-left:auto}
 #pvBody{flex:1;display:flex;min-height:0;min-width:0}
 #pv.look #cv{cursor:none}
-#pvConsole{width:330px;max-width:42vw;flex:none;background:var(--panel);border-left:1px solid var(--border);padding:10px;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:14px}
-#pvConsole canvas{width:100%;height:160px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;display:block}
-#pvConsole #conDone{color:var(--accent);font-weight:600;min-height:20px}
-#pvAnaPanel{position:absolute;left:10px;top:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;width:280px;z-index:2;font-size:13px}
-#pvAnaPanel canvas{width:100%;height:110px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;display:block}
+#pvConsole{width:330px;max-width:42vw;flex:none;background:var(--panel);border-left:1px solid var(--border);padding:10px;overflow:hidden;display:flex;flex-direction:column;gap:8px;font-size:14px;min-height:0}
+#pvConsole #conLog{flex:1;min-height:120px;overflow:auto;white-space:pre;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--panel2);border:1px solid var(--border);border-radius:6px;padding:6px}
+#pvAnaPanel{position:absolute;left:10px;top:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:6px;width:470px;max-width:calc(100% - 20px);z-index:2;font-size:13px}
+#pvAnaPanel canvas{width:100%;height:195px;background:var(--panel2);border:1px solid var(--border);border-radius:6px;display:block}
 #pvSetPanel{position:absolute;right:10px;top:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px;width:310px;z-index:2;display:flex;flex-direction:column;gap:5px;font-size:14px}
 #pvSetPanel input[type=number]{width:86px}
 #pvSetPanel .row{margin:2px 0}
 #blkWrap{display:flex;gap:8px;align-items:stretch;flex-wrap:nowrap}
-#blocklyDiv{flex:1 1 auto;min-width:320px;width:auto;height:clamp(420px,calc(100vh - 190px),820px);border-radius:10px;border:1px solid var(--border);overflow:hidden;background:var(--panel)}
+#blocklyDiv{flex:1 1 auto;min-width:320px;width:auto;height:clamp(420px,calc(100vh - 190px),820px);border-radius:10px;border:1px solid var(--border);overflow:hidden;background-color:var(--panel);background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 30%,transparent) 1px,transparent 1.2px);background-size:22px 22px}
 #inspector{flex:0 0 250px;min-width:220px;max-width:250px;max-height:none;height:clamp(420px,calc(100vh - 190px),820px);overflow:auto;padding:10px 12px;border-radius:10px}
 #blkWrap.no-palette .blocklyToolboxDiv,#blkWrap.no-palette .blocklyFlyout{display:none!important}
 #blkWrap.no-panel #inspector{display:none!important}
@@ -111,10 +110,11 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
 <div id="pvBar">
   <button id="pvPause">⏸ Pause</button>
   <button id="pvRestart">↻ Restart</button>
-  <button id="pvStep">Step +1</button>
+  <button id="pvStep">Step 1 tick</button>
   <label>TPS <input id="pvTps" type="number" min="1" max="1000" step="1" value="20"></label>
   <span id="pvTick">Tick: 0</span>
   <button id="pvRings">Circles: On</button>
+  <button id="pvVel">Velocity: On</button>
   <button id="pvAna">Analysis</button>
   <button id="pvLog">Log Explosions</button>
   <button id="pvSettings">Settings</button>
@@ -122,15 +122,16 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
 </div>
 <div id="pvBody">
   <div id="stage"><canvas id="gl"></canvas><canvas id="cv"></canvas>
-    <div id="pvAnaPanel" class="hide"><b>Live Analysis</b><canvas id="anaMspt"></canvas><canvas id="anaTnt"></canvas></div>
+    <div id="pvAnaPanel" class="hide"><b>Live Analysis (MSPT)</b><canvas id="anaMspt"></canvas></div>
     <div id="pvSetPanel" class="hide"><b>Preview settings</b>
       <div class="row">Grid cell size (blocks) <input id="setCell" type="number" min="1" max="10000" step="1" value="100"></div>
       <div class="row">Grid size (blocks) <input id="setExtent" type="number" min="0" max="100000" step="1" value="0"> <small>(0 = infinite)</small></div>
       <div class="row"><label><input id="setRings" type="checkbox" checked> Show orange explosion circles</label></div>
+      <div class="row"><label><input id="setVel" type="checkbox" checked> Show green velocity lines</label></div>
       <small>Grid cell size is the spacing between grid lines. Grid size 0 = infinite grid that follows the camera.</small>
     </div>
   </div>
-  <div id="pvConsole" class="hide"><b>Explosion Log</b><div id="conStats"></div><canvas id="conChart"></canvas><div id="conDone"></div></div>
+  <div id="pvConsole" class="hide"><b>Explosion Log</b><div id="conStats"></div><div id="conLog"></div></div>
 </div>
 </div>
 <dialog id="dSave"><h3 style="margin-top:0">Save preset</h3>
@@ -2963,14 +2964,14 @@ $("#s4").innerHTML=`<p><b>TNTSim Web</b> — a browser version of TNTSim for des
 <p><b>-- Simulator --</b><br>KABOOM! builds the payload and opens the 3D preview. Analyze runs 80 ticks and graphs MSPT and TNT count. Payload Y is the spawn height, Floor Y is the ground height. Terrain can be Flat or Generated (seed, height, feature size); generated terrain stops TNT on taller columns but isn't destroyed by explosions. Even Spacing places random-momentum TNT evenly around the circle; Show Velocity draws green velocity lines. Saved payloads lists both Charge Editor payload presets and Block Coding presets: click <b>Select</b> on a preset (payload or block) and then press <b>KABOOM!</b> or <b>Analyze</b> to run/analyze that preset; click Select again to go back to the current Charge Editor payload. <b>Open blocks</b> jumps to Block Coding with that block preset loaded.</p>
 <p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
 <p><b>-- Fire Control --</b><br>Enter each payload's type, build time, origin X/Z and target X/Z to get the dropper count and trim per axis plus the total time.</p>
-<p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step +1</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Analysis</b> (live MSPT and TNT graphs), <b>Log Explosions</b> (opens a right-side console with tick, exploded/remaining TNT, an exploded-over-tick chart and an "All TNT exploded" message while shrinking the simulation view), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — and explosion circles), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button to lock the mouse and look around (or drag if pointer lock is unavailable; Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
+<p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step 1 tick</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Velocity</b> (green velocity lines on/off), <b>Analysis</b> (live MSPT graph: average/median/min/max, value over time and histogram), <b>Log Explosions</b> (opens a right-side console that shrinks the simulation and prints tick:x / exploded:y lines, ending with an “All TNT exploded” message), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — explosion circles and velocity lines), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button and drag to look around (Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
 <p><b>-- Physics notes --</b><br>The simulation runs at 20 ticks per second. Each tick: gravity -0.04, velocity drag ×0.98, floor at y=0. When a TNT explodes, every other loaded TNT within 8 blocks (27 neighbouring 16-block buckets) is pushed away with velocity (1 - distance/8). Orange rings mark explosions.</p>
 <p><b>-- Credits --</b><br>Original TNTSim and LibTNT simulation by <b>bmb0136</b> — https://github.com/bmb0136/TNTSim. Block editor built with <b>Google Blockly</b> (Apache License 2.0). This web/block edition is an unofficial community version with unknown original HTML author. Not affiliated with Mojang or cubicmeter.</p>`;
 
 // ================= Preview =================
 const cv=$("#cv"),g=cv.getContext("2d");let pvOn=false,sim,pst,cam,yaw,pitch,running,acc,lastT,lastMSPT=0,fps=0,lastRGL=0,lastFrame=0,pvSpeed=1;const keys={};
 let simTick=0,simTotalTNT=0,pvTps=20,previewProvider=null;
-let msptHist=[],tntHist=[],explodedHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false;
+let msptHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false,conLogLines=[],conDirty=false;
 const HIST_MAX=400;
 const pvSettings={gridCell:100,gridExtent:0,rings:true,tps:20};
 try{const _ps=JSON.parse(localStorage.getItem("tntsim.pvsettings")||"null");if(_ps&&typeof _ps==="object")Object.assign(pvSettings,_ps);}catch(e){}
@@ -2980,9 +2981,13 @@ function updateTickUI(){const t=$("#pvTick");if(t)t.textContent="Tick: "+simTick
 function updateConsoleStats(){
   const cs=$("#conStats");if(!cs)return;
   const exploded=sim?sim.explosions.length:0,rem=sim?sim.tnt.length:0;
-  cs.innerHTML=`Tick: <b>${simTick}</b><br>Exploded: <b>${exploded}</b> / ${simTotalTNT}<br>Remaining TNT: <b>${rem}</b><br>MSPT: ${lastMSPT.toFixed(2)} ms`;
-  const done=simTotalTNT>0&&sim&&sim.tnt.length===0;
-  const dn=$("#conDone");if(dn)dn.innerHTML=done?`<b>All TNT exploded${conAllDoneTick>=0?` at tick ${conAllDoneTick}`:""}!</b>`:"";
+  cs.innerHTML=`Tick: <b>${simTick}</b> · Exploded: <b>${exploded}</b> / ${simTotalTNT} · Remaining: <b>${rem}</b> · MSPT: ${lastMSPT.toFixed(2)}ms`;
+}
+function updateConsoleLog(){
+  if(!pvConsoleOn||!conDirty)return;
+  const el=$("#conLog");if(!el)return;
+  el.textContent=conLogLines.join("\n");
+  el.scrollTop=el.scrollHeight;conDirty=false;
 }
 function tickSim(){
   const t0=performance.now();
@@ -2990,9 +2995,10 @@ function tickSim(){
   lastMSPT=performance.now()-t0;
   simTick++;
   msptHist.push(lastMSPT);if(msptHist.length>HIST_MAX)msptHist.shift();
-  tntHist.push(sim.tnt.length);if(tntHist.length>HIST_MAX)tntHist.shift();
-  explodedHist.push(sim.explosions.length);if(explodedHist.length>HIST_MAX)explodedHist.shift();
-  if(conAllDoneTick<0&&simTotalTNT>0&&sim.tnt.length===0)conAllDoneTick=simTick;
+  conLogLines.push(`tick:${simTick}  exploded:${sim.explosions.length}`);
+  if(conLogLines.length>5000)conLogLines.shift();
+  if(conAllDoneTick<0&&simTotalTNT>0&&sim.tnt.length===0){conAllDoneTick=simTick;conLogLines.push(`=== All TNT exploded at tick ${simTick}! ===`);}
+  conDirty=true;
   updateTickUI();updateConsoleStats();
 }
 function syncPvUi(){
@@ -3002,6 +3008,8 @@ function syncPvUi(){
   const cell=$("#setCell");if(cell&&document.activeElement!==cell)cell.value=pvSettings.gridCell;
   const ext=$("#setExtent");if(ext&&document.activeElement!==ext)ext.value=pvSettings.gridExtent;
   const sr=$("#setRings");if(sr)sr.checked=!!pvSettings.rings;
+  const vel=$("#pvVel");if(vel){const on=pst?!!pst.showVel:true;vel.textContent="Velocity: "+(on?"On":"Off");vel.classList.toggle("on",on);}
+  const sv=$("#setVel");if(sv)sv.checked=pst?!!pst.showVel:true;
 }
 function togglePause(){if(!pvOn)return;running=!running;acc=0;syncPvUi();}
 function stepTick(){if(!pvOn||!sim)return;running=false;acc=0;tickSim();syncPvUi();}
@@ -3014,9 +3022,11 @@ function resetSimState(){
   sim=createSim(r.tntList?{...r.st,tntList:r.tntList}:r.st);
   simTotalTNT=sim.tnt.length+sim.explosions.length;
   simTick=0;acc=0;lastMSPT=0;lastT=performance.now();
-  msptHist=[];tntHist=[];explodedHist=[];conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
-  updateConsoleStats();syncPvUi();
+  msptHist=[];conLogLines=[];conDirty=true;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  if(conAllDoneTick===0)conLogLines.push("=== All TNT exploded at tick 0! ===");
+  updateConsoleStats();if(pvConsoleOn)updateConsoleLogForce();syncPvUi();
 }
+function updateConsoleLogForce(){const el=$("#conLog");if(!el)return;el.textContent=conLogLines.join("\n");el.scrollTop=el.scrollHeight;conDirty=false;}
 function startPreview(st,tntList=null,provider=null){
   document.activeElement.blur();
   previewProvider=provider;
@@ -3025,12 +3035,13 @@ function startPreview(st,tntList=null,provider=null){
   cam={x:25,y:pst.payloadY+20,z:25};pitch=Math.PI/4;yaw=5*Math.PI/4;pvSpeed=1;
   pvTps=clamp(Math.round(+pvSettings.tps||20),1,1000);
   running=true;acc=0;lastMSPT=0;lastT=performance.now();simTick=0;
-  msptHist=[];tntHist=[];explodedHist=[];conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  msptHist=[];conLogLines=[];conDirty=true;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  if(conAllDoneTick===0)conLogLines.push("=== All TNT exploded at tick 0! ===");
   pvAnaOn=false;pvConsoleOn=false;
   pvOn=true;
   $("#pv").classList.remove("hide");
   $("#pvAnaPanel").classList.add("hide");$("#pvAna").classList.remove("on");
-  $("#pvConsole").classList.add("hide");$("#pvLog").classList.remove("on");
+  $("#pvConsole").classList.add("hide");$("#pvLog").classList.remove("on");const cl=$("#conLog");if(cl)cl.textContent="";
   $("#pvSetPanel").classList.add("hide");$("#pvSettings").classList.remove("on");
   $("#pvTps").value=pvTps;
   updateConsoleStats();syncPvUi();
@@ -3049,15 +3060,14 @@ $("#go").onclick=()=>{
   }
   startPreview(simSettings(),null,()=>({st:simSettings(),tntList:null}));
 };
-function exitPv(){pvOn=false;looking=false;for(const k in keys)keys[k]=false;if(document.pointerLockElement){try{document.exitPointerLock()}catch(_){}}$("#pv").classList.add("hide");$("#pv").classList.remove("look");}
+function exitPv(){pvOn=false;looking=false;for(const k in keys)keys[k]=false;$("#pv").classList.add("hide");$("#pv").classList.remove("look");}
 addEventListener("keydown",e=>{if(!pvOn)return;keys[e.code]=true;
   if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Tab"].includes(e.code))e.preventDefault();
-  if(e.code==="Escape"&&document.pointerLockElement)return;
   if(e.code==="Escape"||e.code==="Tab")exitPv();
   if(e.code==="KeyP")togglePause();
   if(e.code==="KeyT")stepTick();});
 addEventListener("keyup",e=>keys[e.code]=false);
-let looking=false,pvMx=0,pvMy=0,pvLocked=false;
+let looking=false,pvMx=0,pvMy=0;
 function applyLook(dx,dy){const sen=0.0045;yaw-=dx*sen;pitch=clamp(pitch+dy*sen,-Math.PI/2+0.001,Math.PI/2-0.001);}
 $("#pvExit").onclick=()=>exitPv();
 $("#pvPause").onclick=()=>togglePause();
@@ -3065,26 +3075,19 @@ $("#pvRestart").onclick=()=>resetSimState();
 $("#pvStep").onclick=()=>stepTick();
 $("#pvTps").addEventListener("input",()=>{pvSettings.tps=clamp(Math.round(+$("#pvTps").value||20),1,1000);pvTps=pvSettings.tps;savePvSettings();});
 $("#pvRings").onclick=()=>{pvSettings.rings=!pvSettings.rings;savePvSettings();syncPvUi();};
+$("#pvVel").onclick=()=>{if(pst)pst.showVel=!pst.showVel;syncPvUi();};
 $("#pvAna").onclick=()=>{pvAnaOn=!pvAnaOn;$("#pvAnaPanel").classList.toggle("hide",!pvAnaOn);$("#pvAna").classList.toggle("on",pvAnaOn);};
 $("#pvLog").onclick=()=>{pvConsoleOn=!pvConsoleOn;$("#pvConsole").classList.toggle("hide",!pvConsoleOn);$("#pvLog").classList.toggle("on",pvConsoleOn);};
 $("#pvSettings").onclick=()=>{const hid=$("#pvSetPanel").classList.toggle("hide");$("#pvSettings").classList.toggle("on",!hid);if(!hid)syncPvUi();};
 $("#setCell").addEventListener("input",()=>{pvSettings.gridCell=clamp(Math.round(+$("#setCell").value||100),1,10000);savePvSettings();});
 $("#setExtent").addEventListener("input",()=>{pvSettings.gridExtent=clamp(Math.round(+$("#setExtent").value||0),0,100000);savePvSettings();});
 $("#setRings").addEventListener("change",()=>{pvSettings.rings=$("#setRings").checked;savePvSettings();syncPvUi();});
-document.addEventListener("pointerlockchange",()=>{
-  const locked=(document.pointerLockElement===cv||document.pointerLockElement===glc);
-  pvLocked=locked;
-  if(locked){if(pvOn){looking=true;pvMx=0;pvMy=0;$("#pv").classList.add("look");}}
-  else{looking=false;$("#pv").classList.remove("look");}
-});
+$("#setVel").addEventListener("change",()=>{if(pst)pst.showVel=$("#setVel").checked;syncPvUi();});
 cv.addEventListener("contextmenu",e=>e.preventDefault());
-cv.addEventListener("pointerdown",e=>{if(!pvOn||e.button!==2)return;e.preventDefault();looking=true;pvMx=e.clientX;pvMy=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){};$("#pv").classList.add("look");
-  try{const pr=cv.requestPointerLock&&cv.requestPointerLock();if(pr&&pr.catch)pr.catch(()=>{});}catch(_){}
-});
-cv.addEventListener("pointermove",e=>{if(!looking||pvLocked)return;const dx=e.clientX-pvMx,dy=e.clientY-pvMy;pvMx=e.clientX;pvMy=e.clientY;applyLook(dx,dy);});
-document.addEventListener("mousemove",e=>{if(!pvOn||!looking||!pvLocked)return;applyLook(e.movementX||0,e.movementY||0);});
-const endLook=e=>{if(!looking)return;looking=false;$("#pv").classList.remove("look");try{cv.releasePointerCapture(e.pointerId)}catch(_){}if(document.pointerLockElement){try{document.exitPointerLock()}catch(_){}}};
-cv.addEventListener("pointerup",endLook);cv.addEventListener("pointercancel",endLook);addEventListener("mouseup",e=>{if(e.button===2&&looking)endLook(e);});
+cv.addEventListener("pointerdown",e=>{if(!pvOn||e.button!==2)return;e.preventDefault();looking=true;pvMx=e.clientX;pvMy=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){};$("#pv").classList.add("look");});
+cv.addEventListener("pointermove",e=>{if(!looking)return;const dx=e.clientX-pvMx,dy=e.clientY-pvMy;pvMx=e.clientX;pvMy=e.clientY;applyLook(dx,dy);});
+const endLook=e=>{if(!looking)return;looking=false;$("#pv").classList.remove("look");try{cv.releasePointerCapture(e.pointerId)}catch(_){}};
+cv.addEventListener("pointerup",endLook);cv.addEventListener("pointercancel",endLook);
 cv.addEventListener("wheel",e=>{if(!pvOn)return;e.preventDefault();const f=e.deltaY<0?1.25:0.8;pvSpeed=clamp(pvSpeed*f,0.02,500);},{passive:false});
 function gridLinesDraw(draw){
   const cell=Math.max(1,Math.round(+pvSettings.gridCell||100)),ext=Math.max(0,Math.round(+pvSettings.gridExtent||0));
@@ -3101,22 +3104,39 @@ function gridLinesDraw(draw){
     }
   }
 }
-function drawMiniGraph(canvas,data,color,label,unit){
+function drawMsptAnalysis(canvas,data){
   if(!canvas)return;
-  const w=Math.max(60,canvas.clientWidth||280),h=Math.max(50,canvas.clientHeight||110);
+  const w=Math.max(120,canvas.clientWidth||430),h=Math.max(90,canvas.clientHeight||195);
   if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
   const c=canvas.getContext("2d"),col=getComputedStyle(document.body).color;
-  c.clearRect(0,0,w,h);c.font="12px system-ui";c.textAlign="left";c.fillStyle=col;
-  if(!data||!data.length){c.fillText(label+" — no data yet",6,16);return;}
-  let min=Infinity,max=-Infinity;for(const v of data){if(v<min)min=v;if(v>max)max=v;}
-  const span=(max-min)||1;const cur=data[data.length-1];
-  c.fillText(`${label}: ${cur.toFixed?cur.toFixed(1):cur}${unit||""}  min ${min.toFixed?min.toFixed(1):min}  max ${max.toFixed?max.toFixed(1):max}`,6,15);
-  const x0=34,y0=24,x1=w-8,y1=h-8;
-  c.strokeStyle="rgba(128,128,128,.5)";c.lineWidth=1;c.beginPath();c.moveTo(x0,y0);c.lineTo(x0,y1);c.lineTo(x1,y1);c.stroke();
-  c.font="10px system-ui";c.fillStyle=col;c.fillText(String(Math.round(max)),2,y0+4);c.fillText(String(Math.round(min)),2,y1);
-  c.strokeStyle=color;c.lineWidth=1.5;c.beginPath();
-  for(let i=0;i<data.length;i++){const x=x0+(data.length===1?0:(i/(data.length-1))*(x1-x0));const y=y1-((data[i]-min)/span)*(y1-y0);i?c.lineTo(x,y):c.moveTo(x,y);}
+  c.clearRect(0,0,w,h);c.textAlign="left";
+  if(!data||!data.length){c.font="13px system-ui";c.fillStyle=col;c.fillText("MSPT — waiting for ticks…",8,20);return;}
+  const sorted=[...data].sort((a,b)=>a-b),avg=data.reduce((a,b)=>a+b,0)/data.length,min=sorted[0],max=sorted[sorted.length-1],med=sorted[Math.floor(sorted.length/2)];
+  c.font="14px system-ui";c.fillStyle=col;c.textAlign="center";c.fillText("MSPT",w/2,17);c.textAlign="left";
+  const stats=[["Average",avg,col],["Median",med,"#f80"],["Minimum",min,"#e22"],["Maximum",max,"#22e"]];
+  c.font="12px system-ui";
+  stats.forEach(([n,v,cc],i)=>{c.fillStyle=cc;c.fillText(`${n}: ${v.toFixed(2)}ms`,6,38+i*19);});
+  const rng=(max-min)||1;
+  const y0=30,y1=h-18;
+  const Y=v=>y1-((v-min)/rng)*(y1-y0-8)-4;
+  // value over time
+  c.font="11px system-ui";c.fillStyle=col;c.fillText("Value over time",6,116);
+  const tx0=6,tx1=Math.round(w*0.60),tw=tx1-tx0;
+  c.strokeStyle="rgba(128,128,128,.5)";c.lineWidth=1;c.beginPath();c.moveTo(tx0,y0+10);c.lineTo(tx0,y1);c.lineTo(tx1,y1);c.stroke();
+  c.font="10px system-ui";c.fillStyle=col;c.fillText(max.toFixed(1),tx0+2,y0+8);c.fillText(min.toFixed(1),tx0+2,y1-3);
+  c.strokeStyle="#888";c.beginPath();c.moveTo(tx0,y1-((avg-min)/rng)*(y1-y0-8)-4);c.lineTo(tx1,y1-((avg-min)/rng)*(y1-y0-8)-4);c.stroke();
+  c.strokeStyle="#2b2";c.lineWidth=1.5;c.beginPath();
+  const X=i=>tx0+4+(data.length===1?0:(i/(data.length-1))*(tw-8));
+  data.forEach((v,i)=>{const y=y1-((v-min)/rng)*(y1-y0-8)-4;i?c.lineTo(X(i),y):c.moveTo(X(i),y);});
   c.stroke();
+  [[data.indexOf(min),"#e22"],[data.indexOf(max),"#22e"],[data.indexOf(Math.round(med)),"#f80"]].forEach(([i,cc])=>{if(i<0)return;c.fillStyle=cc;c.beginPath();c.arc(X(i),y1-((data[i]-min)/rng)*(y1-y0-8)-4,3,0,7);c.fill();});
+  // histogram
+  const hx0=tx1+26,hx1=w-8,hw=hx1-hx0,bins=24,hs=new Array(bins).fill(0);let mh=1;
+  data.forEach(v=>{const j=clamp(Math.floor((v-min)/rng*bins),0,bins-1);hs[j]++;if(hs[j]>mh)mh=hs[j];});
+  c.fillStyle=col;c.font="11px system-ui";c.fillText("# of occurrences",hx0,116);
+  c.strokeStyle="rgba(128,128,128,.5)";c.lineWidth=1;c.beginPath();c.moveTo(hx0,y0+10);c.lineTo(hx0,y1);c.lineTo(hx1,y1);c.stroke();
+  c.font="10px system-ui";c.fillStyle=col;c.fillText(String(mh),hx0+2,y0+8);c.fillText(min.toFixed(1),hx0+2,y1-3);c.fillText(max.toFixed(1),hx1-26,y1-3);
+  c.fillStyle="#2b2";const bw=hw/bins;hs.forEach((cnt,i)=>{const bh=(cnt/mh)*(y1-y0-14);if(bh>0)c.fillRect(hx0+i*bw,y1-bh,Math.max(1,bw-1),bh);});
 }
 let R,U,Fw;
 function basis(){
@@ -3385,8 +3405,8 @@ function frame(now){
   g.fillStyle=running?"#2a2":"#d22";g.textAlign="center";g.fillText(running?"Running":"Paused",W/2,H-10);
   g.fillStyle=col;g.textAlign="right";
   ["WASD - Move","Space - Up","Shift - Down","Scroll - Fly Speed","Right-drag - Look","Arrows - Look","P - Pause/Play","T - Step 1 tick","Escape - Exit"].forEach((s,i)=>g.fillText(s,W-6,H-10-(8-i)*16));
-  if(pvAnaOn){drawMiniGraph($("#anaMspt"),msptHist,"#2b2","MSPT","ms");drawMiniGraph($("#anaTnt"),tntHist,"#4c8dff","TNT","");}
-  if(pvConsoleOn){drawMiniGraph($("#conChart"),explodedHist,"#ff8c00","Exploded TNT","");}
+  if(pvAnaOn)drawMsptAnalysis($("#anaMspt"),msptHist);
+  if(pvConsoleOn)updateConsoleLog();
   lastFrame=performance.now()-_fs;
   requestAnimationFrame(frame);
 }
