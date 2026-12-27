@@ -22,6 +22,7 @@ small{color:var(--muted)}.red{color:var(--danger)}.help p{margin:8px 0}
 #fc input{width:62px;background:transparent;border:0;box-shadow:none;text-align:center;border-radius:4px}#fc input:focus{background:var(--field)}#fc td.o{min-width:48px}
 dialog{color:var(--fg);padding:18px;width:min(560px,94%);border-radius:12px}dialog::backdrop{background:rgba(0,0,0,.45)}
 .plist{max-height:230px;overflow:auto;width:100%;border-radius:8px}.pi{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--line);flex-wrap:wrap}.pe{padding:10px;opacity:.7}
+.pi.sel{background:color-mix(in srgb,var(--accent) 20%,transparent);box-shadow:inset 3px 0 0 var(--accent)}
 .pf{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 10px;cursor:pointer;font-weight:600;border-bottom:1px solid var(--line);list-style:none;flex-wrap:wrap;position:relative;padding-left:26px}
 .pf::-webkit-details-marker{display:none}.pf::before{content:"\25B8";position:absolute;left:10px;top:50%;transform:translateY(-50%)}details[open]>.pf::before{content:"\25BE"}
 .pf>span:first-child{display:inline-flex;align-items:center;gap:4px}details .pi{padding-left:28px}details .pe{padding-left:28px}
@@ -2914,7 +2915,7 @@ $("#s4").innerHTML=`<p><b>TNTSim Web</b> — a browser version of TNTSim for des
 <p><b>-- Home / Navigation --</b><br>Pick a tile to open a section. Use the <b>Home</b> button (top-left) or press Esc outside the 3D preview to come back. Everything is saved in this browser's local storage.</p>
 <p><b>-- Charge Editor --</b><br>Each charge is a configurable batch of TNT: TNT Count (×8 TNT, or ×1 with Single), Schedule Count (used by the breadboards), Fuse Timer* (only applies when both Cancel X and Cancel Z are checked; otherwise fuse is 1), Cancel X / Cancel Z (stop random sideways momentum), and Single. Use Insert before / Insert after / Remove to change the charge list. Preset: Empty and Preset: Nuclear Explosion fill the charges. Save preset stores all charges + both breadboards with a name, build time and folder; Presets... lists, loads, deletes and imports/exports .payload (XML) and .zip files.</p>
 <p><b>-- Breadboard Editor --</b><br>Breadboards define the order in which charges are created. Rows are charges plus the yellow Fire row; columns are rails. Left-click or scroll to cycle an observer (Shift+click cycles backwards), right-click clears it. "O" is an input (observer facing down), arrows point in the output direction, arrows + "X" are outputs that also power the bottom rails, and "O"+"X" passes input straight down. Scheduling is followed while a charge's schedule count is still above zero; otherwise the Continuation board is followed. Reaching the Fire row ends the payload.</p>
-<p><b>-- Simulator --</b><br>KABOOM! builds the payload and opens the 3D preview. Analyze runs 80 ticks and graphs MSPT and TNT count. Payload Y is the spawn height, Floor Y is the ground height. Terrain can be Flat or Generated (seed, height, feature size); generated terrain stops TNT on taller columns but isn't destroyed by explosions. Even Spacing places random-momentum TNT evenly around the circle; Show Velocity draws green velocity lines. Saved payloads lets you search/load your Charge Editor presets.</p>
+<p><b>-- Simulator --</b><br>KABOOM! builds the payload and opens the 3D preview. Analyze runs 80 ticks and graphs MSPT and TNT count. Payload Y is the spawn height, Floor Y is the ground height. Terrain can be Flat or Generated (seed, height, feature size); generated terrain stops TNT on taller columns but isn't destroyed by explosions. Even Spacing places random-momentum TNT evenly around the circle; Show Velocity draws green velocity lines. Saved payloads lists both Charge Editor payload presets and Block Coding presets: click <b>Select</b> on a preset (payload or block) and then press <b>KABOOM!</b> or <b>Analyze</b> to run/analyze that preset; click Select again to go back to the current Charge Editor payload. <b>Open blocks</b> jumps to Block Coding with that block preset loaded.</p>
 <p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
 <p><b>-- Fire Control --</b><br>Enter each payload's type, build time, origin X/Z and target X/Z to get the dropper count and trim per axis plus the total time.</p>
 <p><b>-- Preview controls --</b><br>WASD move, Space/Shift up/down, scroll wheel changes fly speed (shown on the HUD), hold the Right mouse button and drag to look around (or use the Arrow keys), P pause/play, T step 1 tick, Esc/Tab or the Exit button goes back. FPS, TNT count, MSPT and speed are shown bottom-left.</p>
@@ -2924,7 +2925,18 @@ $("#s4").innerHTML=`<p><b>TNTSim Web</b> — a browser version of TNTSim for des
 // ================= Preview =================
 const cv=$("#cv"),g=cv.getContext("2d");let pvOn=false,sim,pst,cam,yaw,pitch,running,acc,lastT,lastMSPT=0,fps=0,lastRGL=0,lastFrame=0,pvSpeed=1;const keys={};
 function startPreview(st,tntList=null){document.activeElement.blur();pst=st;sim=createSim(tntList?{...st,tntList}:st);cam={x:25,y:pst.payloadY+20,z:25};pitch=Math.PI/4;yaw=5*Math.PI/4;pvSpeed=1;running=true;acc=0;lastT=performance.now();pvOn=true;$("#pv").classList.remove("hide");requestAnimationFrame(frame)}
-$("#go").onclick=()=>startPreview(simSettings());
+$("#go").onclick=()=>{
+  if(simSel&&simSel.kind==="block"){
+    try{
+      const {st,list}=simBlockPresetPayload(simSel.preset);
+      if(!list.length){note("That block preset didn’t spawn any TNT.");return;}
+      note(`Running block preset "${simSel.preset.name}" (${list.length} TNT)…`);
+      startPreview(st,list);
+    }catch(err){note(`Block preset error: ${err.message||err}`);}
+    return;
+  }
+  startPreview(simSettings());
+};
 function exitPv(){pvOn=false;looking=false;for(const k in keys)keys[k]=false;$("#pv").classList.add("hide");$("#pv").classList.remove("look")}
 addEventListener("keydown",e=>{if(!pvOn)return;keys[e.code]=true;
   if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Tab"].includes(e.code))e.preventDefault();
@@ -3205,7 +3217,9 @@ let anBusy=false;
 $("#an").onclick=async()=>{
   if(anBusy)return;anBusy=true;
   const box=$("#ana");box.classList.remove("hide");$("#prog").classList.remove("hide");$("#g0").classList.add("hide");$("#g1").classList.add("hide");
-  const s=createSim(simSettings()),mspt=[],cnt=[];
+  let _simSt;
+  if(simSel&&simSel.kind==="block"){try{const r=simBlockPresetPayload(simSel.preset);_simSt=r.st;}catch(err){$("#prog").textContent="Error: "+(err.message||err);anBusy=false;return;}}
+  const s=createSim(_simSt||simSettings()),mspt=[],cnt=[];
   for(let i=0;i<80;i++){cnt.push(s.tnt.length);const t0=performance.now();s.tick();mspt.push(performance.now()-t0);
     $("#prog").textContent=`Loading... ${i+1}/80`;await new Promise(r=>setTimeout(r))}
   $("#prog").classList.add("hide");$("#g0").classList.remove("hide");$("#g1").classList.remove("hide");
@@ -3299,17 +3313,28 @@ async function unzip(buf){ // -> [{name, data:Uint8Array|null}] (null = folder e
 }
 const note=m=>{$("#pstat").textContent=m;$("#dstat").textContent=m};
 const closed=new Set(); // folders the user collapsed
+let simSel=null; // {kind:"payload"|"block", preset} selected in Simulator Saved payloads
+function simSelMatches(kind,p){return !!simSel&&simSel.kind===kind&&simSel.preset&&String(simSel.preset.name).toLowerCase()===String(p.name).toLowerCase();}
+function simSelectPayload(p){
+  if(simSelMatches("payload",p)){simSel=null;refreshAll();note("Selection cleared — Simulator uses the current Charge Editor payload.");return;}
+  applyPreset(p);simSel={kind:"payload",preset:p};refreshAll();note(`Selected payload "${p.name}" — press KABOOM! or Analyze.`);
+}
+function simSelectBlock(p){
+  if(simSelMatches("block",p)){simSel=null;refreshAll();note("Selection cleared — Simulator uses the current Charge Editor payload.");return;}
+  simSel={kind:"block",preset:p};refreshAll();note(`Selected block preset "${p.name}" — press KABOOM! or Analyze.`);
+}
 function renderList(el,q){
   el.innerHTML="";const f=q.trim().toLowerCase(),hit=p=>!f||p.name.toLowerCase().includes(f)||(p.folder||"").toLowerCase().includes(f);
   let shown=0;
+  const inSim=el.id==="plist";
   const addItem=(parent,p)=>{
-    const d=document.createElement("div");d.className="pi";
-    d.innerHTML='<span><b></b> <small></small></span><span><button>Load</button> <button>Move</button> <button>.payload</button> <button>Delete</button></span>';
+    const d=document.createElement("div");d.className="pi"+(inSim&&simSelMatches("payload",p)?" sel":"");
+    d.innerHTML=`<span><b></b> <small></small></span><span><button>${inSim?"Select":"Load"}</button> <button>Move</button> <button>.payload</button> <button>Delete</button></span>`;
     d.querySelector("b").textContent=p.name;d.querySelector("small").textContent=`${p.charges.length} charges, build ${p.buildTime}s`;
     const [l,mv,x,del]=d.querySelectorAll("button");
-    l.onclick=()=>{applyPreset(p);note(`Loaded "${p.name}"`)};x.onclick=()=>download(p);
+    l.onclick=inSim?()=>simSelectPayload(p):()=>{applyPreset(p);note(`Loaded "${p.name}"`)};x.onclick=()=>download(p);
     mv.onclick=()=>ask("Move payload",`Folder for "${p.name}" (leave blank for no folder)`,p.folder||"",v=>{p.folder=cleanFolder(v);persist();refreshAll();note(`Moved "${p.name}"`)});
-    del.onclick=()=>{if(confirm(`Delete "${p.name}"?`)){store=store.filter(z=>z!==p);persist();refreshAll();note(`Deleted "${p.name}"`)}};
+    del.onclick=()=>{if(confirm(`Delete "${p.name}"?`)){if(simSelMatches("payload",p))simSel=null;store=store.filter(z=>z!==p);persist();refreshAll();note(`Deleted "${p.name}"`)}};
     parent.appendChild(d);shown++;
   };
   store.filter(p=>!p.folder&&hit(p)).forEach(p=>addItem(el,p)); // unfiled payloads first
@@ -3330,11 +3355,14 @@ function renderList(el,q){
   }
   if(typeof BLK_BUILTIN_PRESETS!=="undefined"){
     const allBlk=[...BLK_BUILTIN_PRESETS.map(p=>({p,builtin:true})),...(typeof blkPresets!=="undefined"?blkPresets:[]).map(p=>({p,builtin:false}))].filter(({p})=>hit(p));
+    const inSim=el.id==="plist";
     for(const {p,builtin} of allBlk){
-      const d=document.createElement("div");d.className="pi";
-      d.innerHTML='<span><b></b> <small></small></span><span><button>Open blocks</button></span>';
+      const d=document.createElement("div");d.className="pi"+(inSim&&simSelMatches("block",p)?" sel":"");
+      d.innerHTML=`<span><b></b> <small></small></span><span>${inSim?"<button>Select</button> ":""}<button>Open blocks</button></span>`;
       d.querySelector("b").textContent=p.name;d.querySelector("small").textContent=builtin?"block preset · built-in":"block preset";
-      d.querySelector("button").onclick=()=>blkOpenPresetFromList(p);
+      const btns=d.querySelectorAll("button");
+      if(inSim)btns[0].onclick=()=>simSelectBlock(p);
+      (inSim?btns[1]:btns[0]).onclick=()=>blkOpenPresetFromList(p);
       el.appendChild(d);shown++;
     }
   }
@@ -3629,6 +3657,61 @@ function clearBlockWorkspace(){
   blkSel=null;updateBlkInspector(null);saveBlocks();
   $("#blkStatus").innerHTML="<small>Workspace cleared.</small>";
 }
+function blockStateToList(state,cfg){
+  const c=cfg||{};
+  const env={payloadY:clamp(Math.round(+c.payloadY||0),-64,319),even:!!c.even};
+  const tops=(state&&state.blocks&&state.blocks.blocks)||[];const out=[];
+  const LIMIT=2000000;let order=0,ticks=0,stopped=false;
+  const spawn=(sc,scope)=>{
+    sc=sc||{};
+    const total=clamp(blkEvalExpr(sc.count===undefined?0:sc.count,scope),0,BLK_MAX_COUNT)*clamp(blkEvalExpr(sc.mult===undefined?1:sc.mult,scope),0,BLK_MAX_COUNT);
+    const fuse=clamp(blkEvalExpr(sc.fuse===undefined?80:sc.fuse,scope)||1,1,BLK_MAX_FUSE);
+    for(let i=0;i<total;i++){
+      if(out.length>=LIMIT){stopped=true;break;}
+      let th=env.even?i*Math.PI*2/total:Math.random()*Math.PI*2;
+      const t=new TNT(order++);
+      t.fuse=fuse;t.y=env.payloadY;
+      if(!sc.cancelX)t.vx+=F32(0.02)*Math.sin(th);
+      if(!sc.cancelZ)t.vz+=F32(0.02)*Math.cos(th);
+      out.push(t);
+    }
+  };
+  const runStack=(node,scope)=>{
+    while(node&&!stopped){
+      if(++ticks>200000){stopped=true;break;}
+      if(node.type==="tnt_spawn"){spawn(node.extraState,scope);}
+      else if(node.type==="tnt_loop"){
+        const times=clamp(Math.round(+((node.fields||{}).TIMES)||1),1,1000);
+        const inner=node.inputs&&node.inputs.DO&&node.inputs.DO.block;
+        for(let i=0;i<times&&!stopped;i++)runStack(inner,scope);
+      }else if(node.type==="tnt_for"){
+        const f=node.fields||{};
+        const name=blkIdent(f.VAR||"i");
+        const from=blkEvalExpr(f.FROM,scope),to=blkEvalExpr(f.TO,scope);
+        const rawStep=String(f.STEP===undefined?"1":f.STEP).trim();
+        const step=rawStep===""?1:blkEvalExpr(rawStep,scope);
+        const inner=node.inputs&&node.inputs.DO&&node.inputs.DO.block;
+        if(step!==0){let it=0;for(let i=from;!stopped&&it<1000000&&(step>0?i<=to:i>=to);i+=step,it++){const child=Object.assign(Object.create(null),scope);child[name]=i;runStack(inner,child);}}
+      }
+      node=(node.next&&node.next.block)||null;
+    }
+  };
+  for(const top of tops){
+    if(top.type!=="tnt_start")continue;
+    if(stopped)break;
+    runStack(top.inputs&&top.inputs.DO&&top.inputs.DO.block,{});
+  }
+  return out;
+}
+function simBlockPresetPayload(p){
+  const st=simSettings();
+  const bc=p.cfg||{};
+  st.payloadY=clamp(Math.round(+bc.payloadY!==undefined?+bc.payloadY:st.payloadY),-64,319);
+  st.even=bc.even===undefined?st.even:!!bc.even;
+  st.showVel=bc.showVel===undefined?st.showVel:!!bc.showVel;
+  const list=blockStateToList(p.state||p.blocks,bc);
+  return {st,list};
+}
 function runBlockProgram(){
   if(!blkWs)initBlocks();
   const starts=blkWs.getTopBlocks(true).filter(b=>b.type==="tnt_start");
@@ -3810,7 +3893,7 @@ function blkRenderPresetList(){
     bAdd.onclick=()=>blkAddPreset(p);
     bLoad.onclick=()=>{blkLoadState(p.state,p.cfg,p.name);$("#dBlkPre").close();};
     bExp.onclick=()=>blkExportOne(p.name,p.state||p.blocks,p.cfg);
-    if(bDel)bDel.onclick=()=>{if(confirm(`Delete block preset "${p.name}"?`)){blkPresets=blkPresets.filter(x=>x!==p);saveBlkPresets();blkRenderPresetList();if(typeof refreshAll==="function")refreshAll();}};
+    if(bDel)bDel.onclick=()=>{if(confirm(`Delete block preset "${p.name}"?`)){if(typeof simSelMatches==="function"&&simSelMatches("block",p))simSel=null;blkPresets=blkPresets.filter(x=>x!==p);saveBlkPresets();blkRenderPresetList();if(typeof refreshAll==="function")refreshAll();}};
     el.appendChild(d);
   };
   BLK_BUILTIN_PRESETS.forEach(p=>add(p,true));
