@@ -3071,7 +3071,12 @@ $("#pvSettings").onclick=()=>{const hid=$("#pvSetPanel").classList.toggle("hide"
 $("#setCell").addEventListener("input",()=>{pvSettings.gridCell=clamp(Math.round(+$("#setCell").value||100),1,10000);savePvSettings();});
 $("#setExtent").addEventListener("input",()=>{pvSettings.gridExtent=clamp(Math.round(+$("#setExtent").value||0),0,100000);savePvSettings();});
 $("#setRings").addEventListener("change",()=>{pvSettings.rings=$("#setRings").checked;savePvSettings();syncPvUi();});
-document.addEventListener("pointerlockchange",()=>{pvLocked=(document.pointerLockElement===cv||document.pointerLockElement===glc);});
+document.addEventListener("pointerlockchange",()=>{
+  const locked=(document.pointerLockElement===cv||document.pointerLockElement===glc);
+  pvLocked=locked;
+  if(locked){if(pvOn){looking=true;pvMx=0;pvMy=0;$("#pv").classList.add("look");}}
+  else{looking=false;$("#pv").classList.remove("look");}
+});
 cv.addEventListener("contextmenu",e=>e.preventDefault());
 cv.addEventListener("pointerdown",e=>{if(!pvOn||e.button!==2)return;e.preventDefault();looking=true;pvMx=e.clientX;pvMy=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){};$("#pv").classList.add("look");
   try{const pr=cv.requestPointerLock&&cv.requestPointerLock();if(pr&&pr.catch)pr.catch(()=>{});}catch(_){}
