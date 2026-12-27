@@ -3328,7 +3328,17 @@ function renderList(el,q){
     if(!items.length){const e=document.createElement("div");e.className="pe";e.textContent="Empty folder";d.appendChild(e)}
     el.appendChild(d);shown++;
   }
-  if(!shown)el.innerHTML='<div class="pe">'+(store.length||allFolders().length?"No matches":"No saved payloads yet")+'</div>';
+  if(typeof BLK_BUILTIN_PRESETS!=="undefined"){
+    const allBlk=[...BLK_BUILTIN_PRESETS.map(p=>({p,builtin:true})),...(typeof blkPresets!=="undefined"?blkPresets:[]).map(p=>({p,builtin:false}))].filter(({p})=>hit(p));
+    for(const {p,builtin} of allBlk){
+      const d=document.createElement("div");d.className="pi";
+      d.innerHTML='<span><b></b> <small></small></span><span><button>Open blocks</button></span>';
+      d.querySelector("b").textContent=p.name;d.querySelector("small").textContent=builtin?"block preset · built-in":"block preset";
+      d.querySelector("button").onclick=()=>blkOpenPresetFromList(p);
+      el.appendChild(d);shown++;
+    }
+  }
+  if(!shown)el.innerHTML='<div class="pe">'+(store.length||allFolders().length||(typeof BLK_BUILTIN_PRESETS!=="undefined"&&(BLK_BUILTIN_PRESETS.length||(typeof blkPresets!=="undefined"&&blkPresets.length)))?"No matches":"No saved payloads yet")+'</div>';
 }
 function refreshAll(){
   renderList($("#plist"),$("#q").value);renderList($("#dlist"),$("#dq").value);
@@ -3374,23 +3384,34 @@ $("#pFile").onchange=async e=>{ // .payload = one payload, .zip = many (folders 
           const parts=nm.split("/").filter(Boolean);
           if(!en.data){const fo=cleanFolder(parts.join("/"));if(fo&&!folders.includes(fo))folders.push(fo);continue}
           if(!/\.(payload|xml)$/i.test(nm))continue;
-          try{const p=fromXML(new TextDecoder().decode(en.data)),fo=cleanFolder(parts.slice(0,-1).join("/"));if(fo)p.folder=fo;upsert(p,true);ok++}catch(err){skipped++}
+          try{
+            const txt=new TextDecoder().decode(en.data);
+            if(isBlockPayloadXML(txt)){const bp=blkFromXML(txt);if(bp.name==="Imported")bp.name=(nm.split("/").pop()||"Imported").replace(/\.[^.]+$/,"").slice(0,60)||"Imported";if(blkImportPresetObj(bp))ok++;else skipped++;}
+            else{const p=fromXML(txt),fo=cleanFolder(parts.slice(0,-1).join("/"));if(fo)p.folder=fo;upsert(p,true);ok++;}
+          }catch(err){skipped++}
         }
-      }else{const p=fromXML(new TextDecoder().decode(u8));upsert(p,true);ok++}
+      }else{
+        const txt=new TextDecoder().decode(u8);
+        if(isBlockPayloadXML(txt)){const bp=blkFromXML(txt);if(bp.name==="Imported")bp.name=f.name.replace(/\.[^.]+$/,"").slice(0,60)||"Imported";if(blkImportPresetObj(bp))ok++;else skipped++;}
+        else{const p=fromXML(txt);upsert(p,true);ok++;}
+      }
     }catch(err){msg+=` ${f.name}: ${err.message}.`}
   }
-  e.target.value="";persist();refreshAll();note(`Imported ${ok} payload${ok===1?"":"s"}${skipped?`, skipped ${skipped} invalid`:""}.${msg}`);
+  e.target.value="";persist();refreshAll();note(`Imported ${ok} preset${ok===1?"":"s"}${skipped?`, skipped ${skipped} invalid`:""}.${msg}`);
 };
 $("#pExp").onclick=()=>{
-  const fl=allFolders();if(!store.length&&!fl.length){note("Nothing to export yet");return}
+  const fl=allFolders();
+  const blkList=typeof BLK_BUILTIN_PRESETS!=="undefined"?[...BLK_BUILTIN_PRESETS.map(p=>({name:p.name,blocks:p.state,cfg:p.cfg})),...(typeof blkPresets!=="undefined"?blkPresets.map(p=>({name:p.name,blocks:p.blocks,cfg:p.cfg})):[])]:[];
+  if(!store.length&&!fl.length&&!blkList.length){note("Nothing to export yet");return}
   const enc=new TextEncoder(),used=new Set(),files=fl.map(n=>({name:n+"/",data:new Uint8Array(0)}));
   for(const p of store){const dir=p.folder?p.folder+"/":"",base=safeName(p.name);let nm=`${dir}${base}.payload`,i=2;
     while(used.has(nm.toLowerCase()))nm=`${dir}${base} (${i++}).payload`;used.add(nm.toLowerCase());files.push({name:nm,data:enc.encode(toXML(p))})}
-  saveBlob(zipStore(files),"tntsim-payloads.zip");note(`Exported ${store.length} payload${store.length===1?"":"s"} to tntsim-payloads.zip`);
+  for(const p of blkList){const base=safeName(p.name);let nm=`${base}.payload`,i=2;
+    while(used.has(nm.toLowerCase()))nm=`${base} (${i++}).payload`;used.add(nm.toLowerCase());
+    files.push({name:nm,data:enc.encode(blkToXML(p.name,p.blocks,p.cfg))})}
+  saveBlob(zipStore(files),"tntsim-payloads.zip");note(`Exported ${store.length} payload${store.length===1?"":"s"}${blkList.length?` and ${blkList.length} block preset${blkList.length===1?"":"s"}`:""} to tntsim-payloads.zip`);
 };
-refreshAll();
-
-refreshAll();
+// (preset lists are rendered after Block Coding initializes, so both payload and block presets are included)
 
 // ================= Block Coding (Blockly) =================
 const BLK_KEY="tntsim.blocks.v3";
@@ -3705,6 +3726,7 @@ const BLK_BUILTIN_PRESETS=[
   {name:"Mushroom Nuke (Nuclear Explosion)",builtin:true,get state(){return blkMushroomState()},cfg:{payloadY:255,even:false,showVel:true}}
 ];
 (function(){const bn=new Set(BLK_BUILTIN_PRESETS.map(p=>p.name.toLowerCase()));const n0=blkPresets.length;blkPresets=blkPresets.filter(p=>!bn.has(String(p.name||"").toLowerCase()));if(blkPresets.length!==n0)saveBlkPresets();})();
+if(typeof refreshAll==="function")refreshAll();
 function blkLoadState(state,cfg,tag){
   if(!blkWs)initBlocks();
   const snap=JSON.parse(JSON.stringify(state));
@@ -3748,6 +3770,36 @@ function blkAddPreset(p){
     }
   }catch(err){blkGuard=false;console.warn("add preset failed",err);$("#blkStatus").innerHTML=`<small>Couldn’t add “${esc(p.name)}”: ${esc(err.message||err)}</small>`;}
 }
+function isBlockPayloadXML(t){return typeof t==="string"&&/<payload[\s>]/.test(t)&&/<blocks[\s>]/.test(t);}
+function blkImportPresetObj(raw){
+  if(!raw||!raw.blocks||typeof raw.blocks!=="object")return false;
+  const name=String(raw.name||"Imported").trim().slice(0,60)||"Imported";
+  if(BLK_BUILTIN_PRESETS.some(p=>p.name.toLowerCase()===name.toLowerCase()))return false;
+  const c=raw.cfg||{};
+  const p={name,blocks:raw.blocks,cfg:{payloadY:c.payloadY===undefined?255:clamp(Math.round(+c.payloadY||0),-64,319),even:!!c.even,showVel:c.showVel===undefined?true:!!c.showVel}};
+  const i=blkPresets.findIndex(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(i>=0)blkPresets[i]=p;else blkPresets.push(p);
+  saveBlkPresets();return true;
+}
+function payloadPresetToBlockState(p){
+  const chs=Array.isArray(p&&p.charges)?p.charges:[];
+  let first=null,prev=null;
+  for(const c of chs){
+    const cx=!!c.cancelX,cz=!!c.cancelZ;
+    const count=clamp(Math.round(+c.tntCount||0),0,100000)*(c.single?1:8);
+    const ticks=cx&&cz?clamp(80-Math.round(+c.fuse||1),1,100000):79;
+    const node=blkSpawnNode(clamp(count,0,100000),ticks,cx,cz);
+    if(prev)prev.next={block:node};else first=node;prev=node;
+  }
+  if(!first)first=blkSpawnNode(1,80,false,false);
+  return {blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,inputs:{DO:{block:first}}}]}};
+}
+function blkOpenPresetFromList(p){
+  document.querySelectorAll("dialog[open]").forEach(d=>d.close());
+  show(5);
+  blkLoadState(p.state||p.blocks,p.cfg,p.name);
+  $("#blkStatus").innerHTML=`<small>Opened block preset “${esc(p.name)}” — press Run ▶ to test it.</small>`;
+}
 function blkRenderPresetList(){
   const el=$("#blkPreList");if(!el)return;el.innerHTML="";
   const add=(p,isBuiltin)=>{
@@ -3758,12 +3810,25 @@ function blkRenderPresetList(){
     bAdd.onclick=()=>blkAddPreset(p);
     bLoad.onclick=()=>{blkLoadState(p.state,p.cfg,p.name);$("#dBlkPre").close();};
     bExp.onclick=()=>blkExportOne(p.name,p.state||p.blocks,p.cfg);
-    if(bDel)bDel.onclick=()=>{if(confirm(`Delete block preset "${p.name}"?`)){blkPresets=blkPresets.filter(x=>x!==p);saveBlkPresets();blkRenderPresetList();}};
+    if(bDel)bDel.onclick=()=>{if(confirm(`Delete block preset "${p.name}"?`)){blkPresets=blkPresets.filter(x=>x!==p);saveBlkPresets();blkRenderPresetList();if(typeof refreshAll==="function")refreshAll();}};
     el.appendChild(d);
   };
   BLK_BUILTIN_PRESETS.forEach(p=>add(p,true));
-  if(!blkPresets.length){const e=document.createElement("div");e.className="pe";e.textContent="No saved block presets yet";el.appendChild(e);}
-  else blkPresets.forEach(p=>add(p,false));
+  blkPresets.forEach(p=>add(p,false));
+  const payloadPresets=(typeof store!=="undefined"&&Array.isArray(store))?store:[];
+  for(const pp of payloadPresets){
+    const d=document.createElement("div");d.className="pi";
+    d.innerHTML='<span><b></b> <small>payload preset</small></span><span><button>Add</button> <button>Load</button> <button>Export</button> <button>Delete</button></span>';
+    d.querySelector("b").textContent=pp.name;
+    const [bA,bL,bE,bD]=d.querySelectorAll("button");
+    const wrapped={name:pp.name,state:payloadPresetToBlockState(pp),cfg:{payloadY:255,even:false,showVel:true}};
+    bA.onclick=()=>blkAddPreset(wrapped);
+    bL.onclick=()=>{blkLoadState(wrapped.state,wrapped.cfg,pp.name);$("#dBlkPre").close();};
+    bE.onclick=()=>download(pp);
+    bD.onclick=()=>{if(confirm(`Delete payload preset "${pp.name}"?`)){store=store.filter(x=>x!==pp);persist();refreshAll();blkRenderPresetList();}};
+    el.appendChild(d);
+  }
+  if(!blkPresets.length&&!payloadPresets.length){const e=document.createElement("div");e.className="pe";e.textContent="No saved presets yet";el.appendChild(e);}
 }
 function blkOpenPresets(focusName){
   if(!blkWs)initBlocks();
@@ -3778,7 +3843,7 @@ function blkSaveCurrentPreset(){
   const p={name,blocks:JSON.parse(JSON.stringify(Blockly.serialization.workspaces.save(blkWs))),cfg:{payloadY:blkRunCfg.payloadY,even:!!blkRunCfg.even,showVel:!!blkRunCfg.showVel}};
   const i=blkPresets.findIndex(x=>x.name.toLowerCase()===name.toLowerCase());
   if(i>=0)blkPresets[i]=p;else blkPresets.push(p);
-  saveBlkPresets();blkRenderPresetList();
+  saveBlkPresets();blkRenderPresetList();if(typeof refreshAll==="function")refreshAll();
   $("#blkStatus").innerHTML=`<small>Saved block preset “${esc(name)}”.</small>`;
 }
 function blkToXML(name,state,cfg){
@@ -3831,10 +3896,11 @@ function blkExportCurrent(){
 function blkExportAll(){
   const fmt=$("#blkPreFmt").value;
   const list=[...blkPresets.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.blocks})),...BLK_BUILTIN_PRESETS.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.state}))];
+  const payloadList=(typeof store!=="undefined"&&Array.isArray(store))?store:[];
   if(fmt==="json"){
-    const presets=list.map(p=>({name:p.name,cfg:blkExportCfg(p.cfg),blocks:p.blocks}));
+    const presets=[...list.map(p=>({name:p.name,cfg:blkExportCfg(p.cfg),blocks:p.blocks})),...payloadList.map(p=>({name:p.name,cfg:{payloadY:255,even:false,showVel:true},blocks:payloadPresetToBlockState(p)}))];
     saveBlob(new Blob([JSON.stringify({format:"tntsim-blocks",version:1,exported:new Date().toISOString(),presets},null,2)],{type:"application/json"}),"tntsim-block-presets.json");
-    $("#blkStatus").innerHTML=`<small>Exported ${presets.length} block presets to tntsim-block-presets.json.</small>`;
+    $("#blkStatus").innerHTML=`<small>Exported ${presets.length} presets to tntsim-block-presets.json.</small>`;
   }else{
     const enc=new TextEncoder(),used=new Set(),files=[];
     for(const p of list){
@@ -3842,8 +3908,13 @@ function blkExportAll(){
       while(used.has(nm.toLowerCase()))nm=`${base} (${i++}).payload`;used.add(nm.toLowerCase());
       files.push({name:nm,data:enc.encode(blkToXML(p.name,p.blocks,blkExportCfg(p.cfg)))});
     }
+    for(const p of payloadList){
+      const base=safeName(p.name);let nm=`${base}.payload`,i=2;
+      while(used.has(nm.toLowerCase()))nm=`${base} (${i++}).payload`;used.add(nm.toLowerCase());
+      files.push({name:nm,data:enc.encode(toXML(p))});
+    }
     saveBlob(zipStore(files),"tntsim-block-presets.zip");
-    $("#blkStatus").innerHTML=`<small>Exported ${files.length} block presets to tntsim-block-presets.zip.</small>`;
+    $("#blkStatus").innerHTML=`<small>Exported ${files.length} presets to tntsim-block-presets.zip.</small>`;
   }
 }
 $("#blkPreExpCur").onclick=blkExportCurrent;
@@ -3888,8 +3959,8 @@ $("#blkPreFile").onchange=async e=>{
     }catch(err){skip++;console.warn("Block preset import failed:",f.name,err);}
   }
   e.target.value="";
-  saveBlkPresets();blkRenderPresetList();
-  $("#blkStatus").innerHTML=`<small>Imported ${ok} block preset${ok===1?"":"s"}${converted?` (${converted} converted from Charge Editor payloads — breadboards not represented)`:""}${skip?`, skipped ${skip}`:""}.</small>`;
+  saveBlkPresets();blkRenderPresetList();if(typeof refreshAll==="function")refreshAll();
+  $("#blkStatus").innerHTML=`<small>Imported ${ok} preset${ok===1?"":"s"}${converted?` (${converted} converted from Charge Editor payloads — breadboards not represented)`:""}${skip?`, skipped ${skip}`:""}.</small>`;
 };
 $("#blkSave").onclick=()=>blkOpenPresets(true);
 $("#blkPresets").onclick=()=>blkOpenPresets(false);
