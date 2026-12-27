@@ -19,9 +19,7 @@ Open `index.html` directly in a browser, or host this folder as a static site
   (the upstream repository has no `LICENSE` file; see below).
 - **Block coding editor:** [Google Blockly](https://github.com/google/blockly) v13.5.1,
   Apache License 2.0 — license text in `TNTSim-media/Blockly-LICENSE`.
-- **Original HTML/Canvas port of the UI and physics:** shared anonymously in a Discord
-  community; the original HTML author is unknown. Don't claim you wrote it — credit it
-  as "community HTML version, original author unknown".
+- **Original HTML/Canvas port of the UI and physics:** i have no idea who made it i fou nd it on discord.
 - **WebGL renderer, block editor integration, presets, fixes and new features:**
   **abctools123** ([GitHub](https://github.com/abctools123)).
 - TNT, Minecraft and Orbital Strike Cannon are the property of their respective owners
