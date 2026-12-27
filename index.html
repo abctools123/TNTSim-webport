@@ -2964,14 +2964,14 @@ $("#s4").innerHTML=`<p><b>TNTSim Web</b> — a browser version of TNTSim for des
 <p><b>-- Simulator --</b><br>KABOOM! builds the payload and opens the 3D preview. Analyze runs 80 ticks and graphs MSPT and TNT count. Payload Y is the spawn height, Floor Y is the ground height. Terrain can be Flat or Generated (seed, height, feature size); generated terrain stops TNT on taller columns but isn't destroyed by explosions. Even Spacing places random-momentum TNT evenly around the circle; Show Velocity draws green velocity lines. Saved payloads lists both Charge Editor payload presets and Block Coding presets: click <b>Select</b> on a preset (payload or block) and then press <b>KABOOM!</b> or <b>Analyze</b> to run/analyze that preset; click Select again to go back to the current Charge Editor payload. <b>Open blocks</b> jumps to Block Coding with that block preset loaded.</p>
 <p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
 <p><b>-- Fire Control --</b><br>Enter each payload's type, build time, origin X/Z and target X/Z to get the dropper count and trim per axis plus the total time.</p>
-<p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step 1 tick</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Velocity</b> (green velocity lines on/off), <b>Analysis</b> (live MSPT graph: average/median/min/max, value over time and histogram), <b>Log Explosions</b> (opens a right-side console that shrinks the simulation and prints tick:x / exploded:y lines, ending with an “All TNT exploded” message), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — explosion circles and velocity lines), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button and drag to look around (Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
+<p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step 1 tick</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Velocity</b> (green velocity lines on/off), <b>Analysis</b> (live MSPT graph: average/median/min/max, value over time and histogram), <b>Log Explosions</b> (opens a right-side console that shrinks the simulation and adds a line only when TNT explode, e.g. “tick:12  5 tnt exploded”, ending with an “All TNT exploded” message), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — explosion circles and velocity lines), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button and drag to look around (Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
 <p><b>-- Physics notes --</b><br>The simulation runs at 20 ticks per second. Each tick: gravity -0.04, velocity drag ×0.98, floor at y=0. When a TNT explodes, every other loaded TNT within 8 blocks (27 neighbouring 16-block buckets) is pushed away with velocity (1 - distance/8). Orange rings mark explosions.</p>
 <p><b>-- Credits --</b><br>Original TNTSim and LibTNT simulation by <b>bmb0136</b> — https://github.com/bmb0136/TNTSim. Block editor built with <b>Google Blockly</b> (Apache License 2.0). This web/block edition is an unofficial community version with unknown original HTML author. Not affiliated with Mojang or cubicmeter.</p>`;
 
 // ================= Preview =================
 const cv=$("#cv"),g=cv.getContext("2d");let pvOn=false,sim,pst,cam,yaw,pitch,running,acc,lastT,lastMSPT=0,fps=0,lastRGL=0,lastFrame=0,pvSpeed=1;const keys={};
 let simTick=0,simTotalTNT=0,pvTps=20,previewProvider=null;
-let msptHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false,conLogLines=[],conDirty=false;
+let msptHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false,conLogLines=[],conDirty=false,prevExplCount=0;
 const HIST_MAX=400;
 const pvSettings={gridCell:100,gridExtent:0,rings:true,tps:20};
 try{const _ps=JSON.parse(localStorage.getItem("tntsim.pvsettings")||"null");if(_ps&&typeof _ps==="object")Object.assign(pvSettings,_ps);}catch(e){}
@@ -2995,10 +2995,9 @@ function tickSim(){
   lastMSPT=performance.now()-t0;
   simTick++;
   msptHist.push(lastMSPT);if(msptHist.length>HIST_MAX)msptHist.shift();
-  conLogLines.push(`tick:${simTick}  exploded:${sim.explosions.length}`);
-  if(conLogLines.length>5000)conLogLines.shift();
-  if(conAllDoneTick<0&&simTotalTNT>0&&sim.tnt.length===0){conAllDoneTick=simTick;conLogLines.push(`=== All TNT exploded at tick ${simTick}! ===`);}
-  conDirty=true;
+  const nowExpl=sim.explosions.length,dExpl=nowExpl-prevExplCount;prevExplCount=nowExpl;
+  if(dExpl>0){conLogLines.push(`tick:${simTick}  ${dExpl} tnt exploded`);if(conLogLines.length>5000)conLogLines.shift();conDirty=true;}
+  if(conAllDoneTick<0&&simTotalTNT>0&&sim.tnt.length===0){conAllDoneTick=simTick;conLogLines.push(`=== All TNT exploded at tick ${simTick}! ===`);conDirty=true;}
   updateTickUI();updateConsoleStats();
 }
 function syncPvUi(){
@@ -3022,7 +3021,8 @@ function resetSimState(){
   sim=createSim(r.tntList?{...r.st,tntList:r.tntList}:r.st);
   simTotalTNT=sim.tnt.length+sim.explosions.length;
   simTick=0;acc=0;lastMSPT=0;lastT=performance.now();
-  msptHist=[];conLogLines=[];conDirty=true;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  msptHist=[];conLogLines=[];conDirty=true;prevExplCount=sim.explosions.length;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  if(prevExplCount>0)conLogLines.push(`tick:0  ${prevExplCount} tnt exploded`);
   if(conAllDoneTick===0)conLogLines.push("=== All TNT exploded at tick 0! ===");
   updateConsoleStats();if(pvConsoleOn)updateConsoleLogForce();syncPvUi();
 }
@@ -3035,7 +3035,8 @@ function startPreview(st,tntList=null,provider=null){
   cam={x:25,y:pst.payloadY+20,z:25};pitch=Math.PI/4;yaw=5*Math.PI/4;pvSpeed=1;
   pvTps=clamp(Math.round(+pvSettings.tps||20),1,1000);
   running=true;acc=0;lastMSPT=0;lastT=performance.now();simTick=0;
-  msptHist=[];conLogLines=[];conDirty=true;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  msptHist=[];conLogLines=[];conDirty=true;prevExplCount=sim.explosions.length;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
+  if(prevExplCount>0)conLogLines.push(`tick:0  ${prevExplCount} tnt exploded`);
   if(conAllDoneTick===0)conLogLines.push("=== All TNT exploded at tick 0! ===");
   pvAnaOn=false;pvConsoleOn=false;
   pvOn=true;
