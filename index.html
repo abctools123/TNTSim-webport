@@ -100,7 +100,7 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
 <div class="row"><input id="blkPreName" type="text" placeholder="Preset name..." style="flex:1" maxlength="60"><button id="blkPreSave">Save current blocks</button></div>
 <div id="blkPreList" class="plist" style="max-height:240px"></div>
 <small>Built-in presets are always available. Saved presets store the block workspace plus Start settings (Payload Y, Even Spacing, Show Velocity) in this browser.</small>
-<div class="row"><label>Export as <select id="blkPreFmt"><option value="json">JSON (.json)</option><option value="payload">Payload XML (.payload)</option><option value="zip">ZIP archive (.zip)</option></select></label><button id="blkPreExpCur">Export current</button><button id="blkPreExp">Export all</button></div>
+<div class="row"><label>Export as <select id="blkPreFmt"><option value="json">JSON (.json)</option><option value="payload">Payload XML (.payload)</option><option value="litematic">Litematic (.litematic)</option><option value="zip">ZIP archive (.zip)</option></select></label><button id="blkPreExpCur">Export current</button><button id="blkPreExp">Export all</button></div>
 <div class="row"><button id="blkPreImp">Import .payload / .zip / .json</button><input id="blkPreFile" type="file" accept=".payload,.zip,.xml,.json,.tntblocks,application/xml,text/xml,application/zip,application/json" multiple hidden><button id="blkPreClose">Close</button></div></dialog>
 <dialog id="dPre"><h3 style="margin-top:0">Saved payloads</h3>
 <div class="row"><input id="dq" type="search" placeholder="Search..." style="flex:1"></div>
@@ -3962,8 +3962,115 @@ function blkFromXML(text){
   return {name,blocks:state,cfg:{payloadY:255,even:false,showVel:true},converted:chs.length,buildTime};
 }
 function blkExportCfg(cfg){return {payloadY:cfg&&cfg.payloadY!==undefined?cfg.payloadY:255,even:!!(cfg&&cfg.even),showVel:cfg&&cfg.showVel!==undefined?!!cfg.showVel:true};}
+
+// ================= Litematic export =================
+const NBT_ENC=new TextEncoder();
+class NbtBuf{
+  constructor(cap=65536){this.a=new Uint8Array(cap);this.n=0;this.dv=new DataView(this.a.buffer);}
+  _need(k){if(this.n+k>this.a.length){let s=this.a.length*2;while(s<this.n+k)s*=2;const b=new Uint8Array(s);b.set(this.a.subarray(0,this.n));this.a=b;this.dv=new DataView(this.a.buffer);}}
+  u8(v){this._need(1);this.a[this.n++]=v&255;}
+  u16(v){this._need(2);this.dv.setUint16(this.n,v&0xffff);this.n+=2;}
+  u16le(v){this._need(2);this.dv.setUint16(this.n,v&0xffff,true);this.n+=2;}
+  i32(v){this._need(4);this.dv.setInt32(this.n,v|0);this.n+=4;}
+  i64(v){this._need(8);this.dv.setBigUint64(this.n,BigInt(Math.trunc(Number(v)))&0xffffffffffffffffn);this.n+=8;}
+  u32le(v){this._need(4);this.dv.setUint32(this.n,v>>>0,true);this.n+=4;}
+  f32(v){this._need(4);this.dv.setFloat32(this.n,+v||0);this.n+=4;}
+  f64(v){this._need(8);this.dv.setFloat64(this.n,+v||0);this.n+=8;}
+  bytes(b){this._need(b.length);this.a.set(b,this.n);this.n+=b.length;}
+  str(s){const b=NBT_ENC.encode(String(s));this._need(2+b.length);this.dv.setUint16(this.n,b.length);this.n+=2;this.a.set(b,this.n);this.n+=b.length;}
+  result(){return this.a.slice(0,this.n);}
+}
+function nbtWritePayload(w,tag){
+  const t=tag[0],v=tag[1];
+  switch(t){
+    case 1:w.u8(v);break;
+    case 2:w.u16(v);break;
+    case 3:w.i32(v);break;
+    case 4:w.i64(v);break;
+    case 5:w.f32(v);break;
+    case 6:w.f64(v);break;
+    case 7:w.i32(v.length);w.bytes(v);break;
+    case 8:w.str(v);break;
+    case 9:{const elem=tag[1],items=tag[2];w.u8(elem);w.i32(items.length);for(const it of items)nbtWritePayload(w,it);break;}
+    case 10:{for(const e of v){w.u8(e[1][0]);w.str(e[0]);nbtWritePayload(w,e[1]);}w.u8(0);break;}
+    case 11:{w.i32(v.length);for(const x of v)w.i32(x);break;}
+    case 12:{w.i32(v.length);for(const x of v)w.i64(x);break;}
+  }
+}
+function blkLitematicBytes(state,cfg,name){
+  const list=blockStateToList(state,blkExportCfg(cfg));
+  if(!list.length)throw new Error("The program didn't spawn any TNT (count is 0 or the loops are empty)");
+  const now=Date.now(),BX=0.5,BY=0.0,BZ=0.5,ents=new Array(list.length);
+  for(let i=0;i<list.length;i++){
+    const t=list[i],fuse=Math.max(1,Math.min(32767,Math.round(t.fuse)||1));
+    const u=new Int32Array(4);crypto.getRandomValues(u);
+    // Bake the once-only 0.02 nudge into Pos so Motion can stay 0 (TNTSim zeroes velocity on tick 1)
+    const px=BX+t.vx,pz=BZ+t.vz;
+    ents[i]=[10,[
+      ["OnGround",[1,0]],["Air",[2,300]],
+      ["block_state",[10,[["Name",[8,"minecraft:tnt"]],["Properties",[10,[["unstable",[8,"false"]]]]]]]],
+      ["UUID",[11,[u[0],u[1],u[2],u[3]]]],
+      ["Invulnerable",[1,0]],["TicksFrozen",[3,2]],
+      ["Motion",[9,6,[[6,0],[6,0],[6,0]]]],
+      ["Rotation",[9,5,[[5,0],[5,0]]]],
+      ["Pos",[9,6,[[6,px],[6,BY],[6,pz]]]],
+      ["Fire",[2,0]],["PortalCooldown",[3,0]],["fall_distance",[6,0]],
+      ["fuse",[2,fuse]],["id",[8,"minecraft:tnt"]],["entityId",[3,100000+i]]
+    ]];
+  }
+  const root=[10,[
+    ["MinecraftDataVersion",[3,4671]],["Version",[3,7]],["SubVersion",[3,1]],
+    ["Metadata",[10,[
+      ["Name",[8,name]],["Author",[8,"abctools123"]],["Description",[8,""]],
+      ["RegionCount",[3,1]],["TotalVolume",[3,1]],["TotalBlocks",[3,0]],
+      ["TimeCreated",[4,now]],["TimeModified",[4,now]],
+      ["EnclosingSize",[10,[["x",[3,1]],["y",[3,1]],["z",[3,1]]]]]
+    ]]],
+    ["Regions",[10,[["Unnamed",[10,[
+      ["BlockStatePalette",[9,10,[[10,[["Name",[8,"minecraft:air"]]]]]]],
+      ["BlockStates",[12,[0]]],
+      ["TileEntities",[9,10,[]]],["PendingBlockTicks",[9,10,[]]],["PendingFluidTicks",[9,10,[]]],
+      ["Entities",[9,10,ents]],
+      ["Position",[10,[["x",[3,0]],["y",[3,0]],["z",[3,0]]]]],
+      ["Size",[10,[["x",[3,1]],["y",[3,1]],["z",[3,1]]]]]
+    ]]]]]]
+  ]];
+  const w=new NbtBuf();w.u8(10);w.str("");nbtWritePayload(w,root);
+  return {bytes:w.result(),count:list.length};
+}
+async function gzipData(u8){
+  if(typeof CompressionStream!=="undefined"){
+    try{
+      const cs=new CompressionStream("gzip"),wr=cs.writable.getWriter();
+      wr.write(u8);wr.close();
+      return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    }catch(e){}
+  }
+  const w=new NbtBuf(u8.length+64);
+  w.bytes(new Uint8Array([0x1f,0x8b,8,0,0,0,0,0,0,255]));
+  let pos=0;
+  if(u8.length===0){w.u8(1);w.u16le(0);w.u16le(0xffff);}
+  while(pos<u8.length){
+    const len=Math.min(65535,u8.length-pos),last=(pos+len>=u8.length)?1:0;
+    w.u8(last);w.u16le(len);w.u16le((~len)&0xffff);w.bytes(u8.subarray(pos,pos+len));pos+=len;
+  }
+  w.u32le(crc32(u8));w.u32le(u8.length>>>0);
+  return w.result();
+}
+function blkDownloadLitematic(name,state,cfg){
+  const fname=safeName(name)+".litematic";
+  let res;
+  try{res=blkLitematicBytes(state,cfg,name);}
+  catch(err){note("Litematic export failed: "+err.message);return fname;}
+  gzipData(res.bytes).then(gz=>{
+    saveBlob(new Blob([gz],{type:"application/octet-stream"}),fname);
+    const st=$("#blkStatus");if(st)st.innerHTML=`<small>Exported “${esc(fname)}” (${res.count} TNT).</small>`;
+  }).catch(err=>note("Litematic export failed: "+err.message));
+  return fname;
+}
 function blkExportOne(name,state,cfg){
   const fmt=$("#blkPreFmt").value,c=blkExportCfg(cfg);
+  if(fmt==="litematic"){return blkDownloadLitematic(name,state,c);}
   if(fmt==="json"){saveBlob(new Blob([JSON.stringify({format:"tntsim-blocks",version:1,name,cfg:c,blocks:state},null,2)],{type:"application/json"}),safeName(name)+".json");return safeName(name)+".json";}
   if(fmt==="payload"){saveBlob(new Blob([blkToXML(name,state,c)],{type:"application/xml"}),safeName(name)+".payload");return safeName(name)+".payload";}
   const enc=new TextEncoder();
@@ -3976,10 +4083,25 @@ function blkExportCurrent(){
   const f=blkExportOne(name,state,{payloadY:blkRunCfg.payloadY,even:!!blkRunCfg.even,showVel:!!blkRunCfg.showVel});
   $("#blkStatus").innerHTML=`<small>Exported “${esc(f)}”.</small>`;
 }
-function blkExportAll(){
+async function blkExportAll(){
   const fmt=$("#blkPreFmt").value;
   const list=[...blkPresets.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.blocks})),...BLK_BUILTIN_PRESETS.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.state}))];
   const payloadList=(typeof store!=="undefined"&&Array.isArray(store))?store:[];
+  if(fmt==="litematic"){
+    const used=new Set(),files=[];let skipped=0,total=0;
+    const add=async(nm,state,cfg)=>{
+      const base=safeName(nm);let fn=`${base}.litematic`,i=2;
+      while(used.has(fn.toLowerCase()))fn=`${base} (${i++}).litematic`;used.add(fn.toLowerCase());
+      try{const res=blkLitematicBytes(state,cfg,nm);const gz=await gzipData(res.bytes);files.push({name:fn,data:gz});total+=res.count;}
+      catch(e){skipped++;}
+    };
+    for(const p of list)await add(p.name,p.blocks,p.cfg);
+    for(const pp of payloadList)await add(pp.name,payloadPresetToBlockState(pp),{payloadY:255,even:false,showVel:true});
+    if(!files.length){$("#blkStatus").innerHTML="<small>No litematics to export.</small>";return;}
+    saveBlob(zipStore(files),"tntsim-litematics.zip");
+    $("#blkStatus").innerHTML=`<small>Exported ${files.length} litematic${files.length===1?"":"s"} (${total} TNT) to tntsim-litematics.zip.${skipped?` Skipped ${skipped}.`:""}</small>`;
+    return;
+  }
   if(fmt==="json"){
     const presets=[...list.map(p=>({name:p.name,cfg:blkExportCfg(p.cfg),blocks:p.blocks})),...payloadList.map(p=>({name:p.name,cfg:{payloadY:255,even:false,showVel:true},blocks:payloadPresetToBlockState(p)}))];
     saveBlob(new Blob([JSON.stringify({format:"tntsim-blocks",version:1,exported:new Date().toISOString(),presets},null,2)],{type:"application/json"}),"tntsim-block-presets.json");
