@@ -2962,7 +2962,7 @@ $("#s4").innerHTML=`<p><b>TNTSim Web</b> — a browser version of TNTSim for des
 <p><b>-- Charge Editor --</b><br>Each charge is a configurable batch of TNT: TNT Count (×8 TNT, or ×1 with Single), Schedule Count (used by the breadboards), Fuse Timer* (only applies when both Cancel X and Cancel Z are checked; otherwise fuse is 1), Cancel X / Cancel Z (stop random sideways momentum), and Single. Use Insert before / Insert after / Remove to change the charge list. Preset: Empty and Preset: Nuclear Explosion fill the charges. Save preset stores all charges + both breadboards with a name, build time and folder; Presets... lists, loads, deletes and imports/exports .payload (XML) and .zip files.</p>
 <p><b>-- Breadboard Editor --</b><br>Breadboards define the order in which charges are created. Rows are charges plus the yellow Fire row; columns are rails. Left-click or scroll to cycle an observer (Shift+click cycles backwards), right-click clears it. "O" is an input (observer facing down), arrows point in the output direction, arrows + "X" are outputs that also power the bottom rails, and "O"+"X" passes input straight down. Scheduling is followed while a charge's schedule count is still above zero; otherwise the Continuation board is followed. Reaching the Fire row ends the payload.</p>
 <p><b>-- Simulator --</b><br>KABOOM! builds the payload and opens the 3D preview. Analyze runs 80 ticks and graphs MSPT and TNT count. Payload Y is the spawn height, Floor Y is the ground height. Terrain can be Flat or Generated (seed, height, feature size); generated terrain stops TNT on taller columns but isn't destroyed by explosions. Even Spacing places random-momentum TNT evenly around the circle; Show Velocity draws green velocity lines. Saved payloads lists both Charge Editor payload presets and Block Coding presets: click <b>Select</b> on a preset (payload or block) and then press <b>KABOOM!</b> or <b>Analyze</b> to run/analyze that preset; click Select again to go back to the current Charge Editor payload. <b>Open blocks</b> jumps to Block Coding with that block preset loaded.</p>
-<p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
+<p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z, and Offset X/Y/Z in blocks relative to (0, Payload Y, 0); offsets default 0 and are omitted from saved JSON when 0), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
 <p><b>-- Fire Control --</b><br>Enter each payload's type, build time, origin X/Z and target X/Z to get the dropper count and trim per axis plus the total time.</p>
 <p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step 1 tick</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Velocity</b> (green velocity lines on/off), <b>Analysis</b> (live MSPT graph: average/median/min/max, value over time and histogram), <b>Log Explosions</b> (opens a right-side console that shrinks the simulation and adds a line only when TNT explode, e.g. “tick:12  5 tnt exploded”, ending with an “All TNT exploded” message), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — explosion circles and velocity lines), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button and drag to look around (Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
 <p><b>-- Physics notes --</b><br>The simulation runs at 20 ticks per second. Each tick: gravity -0.04, velocity drag ×0.98, floor at y=0. When a TNT explodes, every other loaded TNT within 8 blocks (27 neighbouring 16-block buckets) is pushed away with velocity (1 - distance/8). Orange rings mark explosions.</p>
@@ -3648,7 +3648,7 @@ const blkRunCfg={payloadY:255,even:false,showVel:true};
 try{const s=JSON.parse(localStorage.getItem("tntsim.blockcfg")||"null");if(s)Object.assign(blkRunCfg,s)}catch(e){}
 const saveBlkCfg=()=>{try{localStorage.setItem("tntsim.blockcfg",JSON.stringify(blkRunCfg))}catch(e){}};
 const BLK_DEFAULT={"blocks":{"languageVersion":0,"blocks":[{"type":"tnt_start","id":"2z[2riSaki/p%@(VF)tL","x":24,"y":24,"inputs":{"DO":{"block":{"type":"tnt_loop","id":"B?tEI[in,o#`c}~W#*TA","fields":{"TIMES":16},"inputs":{"DO":{"block":{"type":"tnt_spawn","id":"Vk=QNvD~:(b5*t.^hV+n","extraState":{"count":10,"mult":10,"fuse":80,"cancelX":false,"cancelZ":false},"next":{"block":{"type":"tnt_spawn","id":"4NuIqBx%d0Ul$w}+%FXG","extraState":{"count":1,"mult":1,"fuse":60,"cancelX":true,"cancelZ":true}}}}}},"next":{"block":{"type":"tnt_spawn","id":"Fc}Hbm)D$TG*MirS=x-k","extraState":{"count":10,"mult":1,"fuse":59,"cancelX":true,"cancelZ":true}}}}}}}]}};
-const blkCfgDefaults=()=>({count:1,mult:1,fuse:80,cancelX:false,cancelZ:false});
+const blkCfgDefaults=()=>({count:1,mult:1,fuse:80,cancelX:false,cancelZ:false,offsetX:0,offsetY:0,offsetZ:0});
 const BLK_MAX_COUNT=100000,BLK_MAX_FUSE=100000;
 const blkIdent=s=>{let c=String(s||"").trim().replace(/[^A-Za-z0-9_]/g,"");if(!/^[A-Za-z_]/.test(c))c=c?"v"+c:"i";return c.slice(0,16)||"i";};
 function blkExprClean(v){
@@ -3674,14 +3674,42 @@ function blkEvalExpr(expr,scope){
   if(typeof r!=="number"||!isFinite(r))throw new Error("Expression didn’t give a number: "+src);
   return Math.round(r);
 }
+function blkExprCleanFloat(v){
+  if(typeof v==="number")return isFinite(v)?v:0;
+  let s=String(v===undefined||v===null?"":v).trim();
+  if(s==="")return 0;
+  if(/^[+-]?\d+(\.\d+)?$/.test(s))return +s;
+  s=s.replace(/[^0-9A-Za-z_+\-*/%().\s]/g,"").slice(0,60).trim();
+  return s===""?0:s;
+}
+function blkEvalExprF(expr,scope){
+  if(typeof expr==="number")return isFinite(expr)?expr:0;
+  let src=String(expr===undefined||expr===null?"":expr).trim();
+  if(src==="")return 0;
+  if(/^[+-]?\d+(\.\d+)?$/.test(src))return +src;
+  if(!/^[0-9A-Za-z_+\-*/%().,\s]+$/.test(src))throw new Error("Invalid expression: "+src);
+  const ids=[...new Set(src.match(/[A-Za-z_][A-Za-z0-9_]*/g)||[])];
+  const sc=scope||{};
+  for(const id of ids)if(!(id in sc))throw new Error(`Unknown variable “${id}” — only for-loop variables (like i) can be used here, inside a for loop.`);
+  let fn;try{fn=new Function(...ids,"return ("+src+");");}catch(e){throw new Error("Invalid expression: "+src);}
+  const r=fn(...ids.map(id=>+sc[id]));
+  if(typeof r!=="number"||!isFinite(r))throw new Error("Expression didn’t give a number: "+src);
+  return r;
+}
+function blkOffIsZero(v){const c=blkExprCleanFloat(v);return typeof c==="number"&&c===0;}
 function blkSpawnSummary(c){
   c=c||blkCfgDefaults();
   const count=c.count===undefined?0:c.count,mult=c.mult===undefined?1:c.mult;
   const cn=typeof count==="number"||/^[+-]?\d+(\.\d+)?$/.test(String(count).trim());
   const mn=typeof mult==="number"||/^[+-]?\d+(\.\d+)?$/.test(String(mult).trim());
-  if(cn&&mn){const n=clamp(Math.round(+count||0),0,BLK_MAX_COUNT),m=clamp(Math.round(+mult||0),0,BLK_MAX_COUNT),total=clamp(n*m,0,100000000);return m===1?"× "+n:"× "+total+" ("+n+"×"+m+")";}
-  const cs=String(count),ms=String(mult);
-  return "× ("+cs+")"+(ms!=="1"?" × ("+ms+")":"");
+  let base;
+  if(cn&&mn){const n=clamp(Math.round(+count||0),0,BLK_MAX_COUNT),m=clamp(Math.round(+mult||0),0,BLK_MAX_COUNT),total=clamp(n*m,0,100000000);base=m===1?"× "+n:"× "+total+" ("+n+"×"+m+")";}
+  else{const cs=String(count),ms=String(mult);base="× ("+cs+")"+(ms!=="1"?" × ("+ms+")":"");}
+  if(!(blkOffIsZero(c.offsetX)&&blkOffIsZero(c.offsetY)&&blkOffIsZero(c.offsetZ))){
+    const fx=v=>String(blkExprCleanFloat(v===undefined?0:v));
+    base+=" @ ("+fx(c.offsetX)+", "+fx(c.offsetY)+", "+fx(c.offsetZ)+")";
+  }
+  return base;
 }
 function blkSpawnTotalText(c){
   c=c||blkCfgDefaults();
@@ -3706,7 +3734,7 @@ function defineCustomBlocks(){
       this.appendDummyInput().appendField("spawn TNT").appendField(new Blockly.FieldLabel(""),"SUMMARY");
       this.setPreviousStatement(true);this.setNextStatement(true);
       this.setColour("#FF6680");
-      this.setTooltip("Spawns TNT. Click this block to edit Count, Multiplier, Cancel X/Z and Fuse on the right.");
+      this.setTooltip("Spawns TNT. Click this block to edit Count, Multiplier, Cancel X/Z, Fuse and Offset X/Y/Z on the right.");
       this.refreshSummary();
     },
     refreshSummary:function(){
@@ -3714,11 +3742,14 @@ function defineCustomBlocks(){
     },
     saveExtraState:function(){
       const c=this._cfg||blkCfgDefaults();
-      return{count:blkExprClean(c.count===undefined?0:c.count),mult:blkExprClean(c.mult===undefined?1:c.mult),fuse:blkExprClean(c.fuse===undefined?80:c.fuse),cancelX:!!c.cancelX,cancelZ:!!c.cancelZ};
+      const o={count:blkExprClean(c.count===undefined?0:c.count),mult:blkExprClean(c.mult===undefined?1:c.mult),fuse:blkExprClean(c.fuse===undefined?80:c.fuse),cancelX:!!c.cancelX,cancelZ:!!c.cancelZ};
+      for(const k of ["offsetX","offsetY","offsetZ"]){const v=blkExprCleanFloat(c[k]===undefined?0:c[k]);if(!(typeof v==="number"&&v===0))o[k]=v;}
+      return o;
     },
     loadExtraState:function(st){
       const d=blkCfgDefaults(),s=st||{};
-      this._cfg={count:s.count===undefined?d.count:blkExprClean(s.count),mult:s.mult===undefined?d.mult:blkExprClean(s.mult),fuse:s.fuse===undefined?d.fuse:blkExprClean(s.fuse),cancelX:!!s.cancelX,cancelZ:!!s.cancelZ};
+      this._cfg={count:s.count===undefined?d.count:blkExprClean(s.count),mult:s.mult===undefined?d.mult:blkExprClean(s.mult),fuse:s.fuse===undefined?d.fuse:blkExprClean(s.fuse),cancelX:!!s.cancelX,cancelZ:!!s.cancelZ,
+        offsetX:s.offsetX===undefined?0:blkExprCleanFloat(s.offsetX),offsetY:s.offsetY===undefined?0:blkExprCleanFloat(s.offsetY),offsetZ:s.offsetZ===undefined?0:blkExprCleanFloat(s.offsetZ)};
       this.refreshSummary();
     }
   };
@@ -3841,13 +3872,15 @@ function updateBlkInspector(block,refreshOnly){
 <div class="row" id="bTot">${esc(blkSpawnTotalText(c))}</div>
 <div class="row"><label><input id="bCX" type="checkbox"${c.cancelX?" checked":""}> Cancel X</label><label><input id="bCZ" type="checkbox"${c.cancelZ?" checked":""}> Cancel Z</label></div>
 <div class="row">Fuse <input id="bFuse" type="text" value="${esc(String(c.fuse))}"> ticks</div>
-<small>Spawns Count × Multiplier TNT. Multiplier defaults to 1 — set 8 for the old 8× behavior or any number. Count, Multiplier and Fuse can be integers or expressions using for-loop variables, e.g. <b>i</b>, <b>i*8</b>, <b>10-i</b>. Fuse is ticks before each TNT explodes (20 ticks = 1 second). Cancel X / Cancel Z stop random sideways momentum on that axis.</small>`;
+<div class="row">Offset X <input id="bOffX" type="text" value="${esc(String(c.offsetX===undefined?0:c.offsetX))}"> Y <input id="bOffY" type="text" value="${esc(String(c.offsetY===undefined?0:c.offsetY))}"> Z <input id="bOffZ" type="text" value="${esc(String(c.offsetZ===undefined?0:c.offsetZ))}"> blocks</div>
+<small>Spawns Count × Multiplier TNT at (Offset X, Payload Y + Offset Y, Offset Z). Multiplier defaults to 1 — set 8 for the old 8× behavior or any number. Count, Multiplier, Fuse and Offsets accept integers/decimals or expressions using for-loop variables, e.g. <b>i</b>, <b>i*8</b>, <b>10-i</b>. Fuse is ticks before each TNT explodes (20 ticks = 1 second). Cancel X / Cancel Z stop random sideways momentum on that axis.</small>`;
       const reSum=()=>{block.refreshSummary();saveBlocksSoon();const t=$("#bTot");if(t)t.textContent=blkSpawnTotalText(block._cfg);};
       $("#bCount").addEventListener("input",()=>{block._cfg.count=blkExprClean($("#bCount").value);reSum();});
       $("#bMult").addEventListener("input",()=>{block._cfg.mult=blkExprClean($("#bMult").value);reSum();});
       $("#bCX").addEventListener("change",()=>{block._cfg.cancelX=$("#bCX").checked;saveBlocksSoon();});
       $("#bCZ").addEventListener("change",()=>{block._cfg.cancelZ=$("#bCZ").checked;saveBlocksSoon();});
       $("#bFuse").addEventListener("input",()=>{block._cfg.fuse=blkExprClean($("#bFuse").value);saveBlocksSoon();});
+      for(const [id,key] of [["#bOffX","offsetX"],["#bOffY","offsetY"],["#bOffZ","offsetZ"]])$(id).addEventListener("input",()=>{block._cfg[key]=blkExprCleanFloat($(id).value);reSum();});
     }else if(block.type==="tnt_loop"){
       const t=clamp(Math.round(+block.getFieldValue("TIMES")||1),1,1000);
       body.innerHTML=`<div class="row"><b>Repeat</b></div>
@@ -3882,6 +3915,7 @@ function updateBlkInspector(block,refreshOnly){
     if(el&&document.activeElement!==el)el.value=String(c.count);
     if(em&&document.activeElement!==em)em.value=String(c.mult);
     if(fz&&document.activeElement!==fz)fz.value=String(c.fuse);
+    for(const [id,key] of [["#bOffX","offsetX"],["#bOffY","offsetY"],["#bOffZ","offsetZ"]]){const o=$(id);if(o&&document.activeElement!==o)o.value=String(c[key]===undefined?0:c[key]);}
     const tot=$("#bTot");if(tot)tot.textContent=blkSpawnTotalText(c);
     const cx=$("#bCX"),cz=$("#bCZ");if(cx)cx.checked=c.cancelX;if(cz)cz.checked=c.cancelZ;
   }else if(block.type==="tnt_for"){
@@ -3907,11 +3941,12 @@ function blockStateToList(state,cfg){
     sc=sc||{};
     const total=clamp(blkEvalExpr(sc.count===undefined?0:sc.count,scope),0,BLK_MAX_COUNT)*clamp(blkEvalExpr(sc.mult===undefined?1:sc.mult,scope),0,BLK_MAX_COUNT);
     const fuse=clamp(blkEvalExpr(sc.fuse===undefined?80:sc.fuse,scope)||1,1,BLK_MAX_FUSE);
+    const ox=blkEvalExprF(sc.offsetX===undefined?0:sc.offsetX,scope),oy=blkEvalExprF(sc.offsetY===undefined?0:sc.offsetY,scope),oz=blkEvalExprF(sc.offsetZ===undefined?0:sc.offsetZ,scope);
     for(let i=0;i<total;i++){
       if(out.length>=LIMIT){stopped=true;break;}
       let th=env.even?i*Math.PI*2/total:Math.random()*Math.PI*2;
       const t=new TNT(order++);
-      t.fuse=fuse;t.y=env.payloadY;
+      t.fuse=fuse;t.x=ox;t.y=env.payloadY+oy;t.z=oz;
       if(!sc.cancelX)t.vx+=F32(0.02)*Math.sin(th);
       if(!sc.cancelZ)t.vz+=F32(0.02)*Math.cos(th);
       out.push(t);
@@ -3964,12 +3999,12 @@ function runBlockProgram(){
     c=c||blkCfgDefaults();
     const total=clamp(blkEvalExpr(c.count===undefined?0:c.count,scope),0,BLK_MAX_COUNT)*clamp(blkEvalExpr(c.mult===undefined?1:c.mult,scope),0,BLK_MAX_COUNT);
     const fuse=clamp(blkEvalExpr(c.fuse===undefined?80:c.fuse,scope)||1,1,BLK_MAX_FUSE);
+    const ox=blkEvalExprF(c.offsetX===undefined?0:c.offsetX,scope),oy=blkEvalExprF(c.offsetY===undefined?0:c.offsetY,scope),oz=blkEvalExprF(c.offsetZ===undefined?0:c.offsetZ,scope);
     for(let i=0;i<total;i++){
       if(list.length>=LIMIT){stopped=true;break;}
       let th=st.even?i*Math.PI*2/total:Math.random()*Math.PI*2;
       const t=new TNT(order++);
-      t.fuse=fuse;
-      t.y=st.payloadY;
+      t.fuse=fuse;t.x=ox;t.y=st.payloadY+oy;t.z=oz;
       if(!c.cancelX)t.vx+=F32(0.02)*Math.sin(th);
       if(!c.cancelZ)t.vz+=F32(0.02)*Math.cos(th);
       list.push(t);
@@ -4241,14 +4276,27 @@ function nbtWritePayload(w,tag){
   }
 }
 function blkLitematicBytes(state,cfg,name){
-  const list=blockStateToList(state,blkExportCfg(cfg));
+  const exCfg=blkExportCfg(cfg);
+  const list=blockStateToList(state,exCfg);
   if(!list.length)throw new Error("The program didn't spawn any TNT (count is 0 or the loops are empty)");
-  const now=Date.now(),BX=0.5,BY=0.0,BZ=0.5,ents=new Array(list.length);
+  const now=Date.now(),BX=0.5,BY=0.0,BZ=0.5,baseY=+exCfg.payloadY;
+  // absolute positions (TNT spawns at (offsetX, baseY+offsetY, offsetZ) with the 0.02 nudge baked into X/Z)
+  const pos=new Array(list.length);
+  let minX=Infinity,maxX=-Infinity,minY=Infinity,maxY=-Infinity,minZ=Infinity,maxZ=-Infinity;
+  for(let i=0;i<list.length;i++){
+    const t=list[i];
+    const px=BX+(t.x||0)+t.vx,py=BY+((t.y||0)-baseY),pz=BZ+(t.z||0)+t.vz;
+    pos[i]={px,py,pz};
+    if(px<minX)minX=px;if(px>maxX)maxX=px;if(py<minY)minY=py;if(py>maxY)maxY=py;if(pz<minZ)minZ=pz;if(pz>maxZ)maxZ=pz;
+  }
+  const rx=Math.floor(minX),ry=Math.floor(minY),rz=Math.floor(minZ);
+  const sx=Math.floor(maxX)-rx+1,sy=Math.floor(maxY)-ry+1,sz=Math.floor(maxZ)-rz+1;
+  const ents=new Array(list.length);
   for(let i=0;i<list.length;i++){
     const t=list[i],fuse=Math.max(1,Math.min(32767,Math.round(t.fuse)||1));
     const u=new Int32Array(4);crypto.getRandomValues(u);
-    // Bake the once-only 0.02 nudge into Pos so Motion can stay 0 (TNTSim zeroes velocity on tick 1)
-    const px=BX+t.vx,pz=BZ+t.vz;
+    // store Pos relative to the region origin
+    const px=pos[i].px-rx,py=pos[i].py-ry,pz=pos[i].pz-rz;
     ents[i]=[10,[
       ["OnGround",[1,0]],["Air",[2,300]],
       ["block_state",[10,[["Name",[8,"minecraft:tnt"]],["Properties",[10,[["unstable",[8,"false"]]]]]]]],
@@ -4256,7 +4304,7 @@ function blkLitematicBytes(state,cfg,name){
       ["Invulnerable",[1,0]],["TicksFrozen",[3,2]],
       ["Motion",[9,6,[[6,0],[6,0],[6,0]]]],
       ["Rotation",[9,5,[[5,0],[5,0]]]],
-      ["Pos",[9,6,[[6,px],[6,BY],[6,pz]]]],
+      ["Pos",[9,6,[[6,px],[6,py],[6,pz]]]],
       ["Fire",[2,0]],["PortalCooldown",[3,0]],["fall_distance",[6,0]],
       ["fuse",[2,fuse]],["id",[8,"minecraft:tnt"]],["entityId",[3,100000+i]]
     ]];
@@ -4265,17 +4313,17 @@ function blkLitematicBytes(state,cfg,name){
     ["MinecraftDataVersion",[3,4671]],["Version",[3,7]],["SubVersion",[3,1]],
     ["Metadata",[10,[
       ["Name",[8,name]],["Author",[8,"abctools123"]],["Description",[8,""]],
-      ["RegionCount",[3,1]],["TotalVolume",[3,1]],["TotalBlocks",[3,0]],
+      ["RegionCount",[3,1]],["TotalVolume",[3,sx*sy*sz]],["TotalBlocks",[3,0]],
       ["TimeCreated",[4,now]],["TimeModified",[4,now]],
-      ["EnclosingSize",[10,[["x",[3,1]],["y",[3,1]],["z",[3,1]]]]]
+      ["EnclosingSize",[10,[["x",[3,sx]],["y",[3,sy]],["z",[3,sz]]]]]
     ]]],
     ["Regions",[10,[["Unnamed",[10,[
       ["BlockStatePalette",[9,10,[[10,[["Name",[8,"minecraft:air"]]]]]]],
       ["BlockStates",[12,[0]]],
       ["TileEntities",[9,10,[]]],["PendingBlockTicks",[9,10,[]]],["PendingFluidTicks",[9,10,[]]],
       ["Entities",[9,10,ents]],
-      ["Position",[10,[["x",[3,0]],["y",[3,0]],["z",[3,0]]]]],
-      ["Size",[10,[["x",[3,1]],["y",[3,1]],["z",[3,1]]]]]
+      ["Position",[10,[["x",[3,rx]],["y",[3,ry]],["z",[3,rz]]]]],
+      ["Size",[10,[["x",[3,sx]],["y",[3,sy]],["z",[3,sz]]]]]
     ]]]]]]
   ]];
   const w=new NbtBuf();w.u8(10);w.str("");nbtWritePayload(w,root);
