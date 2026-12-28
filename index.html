@@ -2,8 +2,10 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TNT Sim</title>
 <style>
-:root{--fg:#1c2434;--muted:#5a6475;--pv:#eef2f8;--bgbase:#f2f4f8;--panel:#ffffff;--panel2:#e9edf4;--field:#ffffff;--border:#cfd6e2;--border2:#d8dfe9;--line:#dde3ec;--btn:#e6ebf2;--btn-hover:#d7dfea;--accent:#3b82f6;--danger:#d93025}
-@media (prefers-color-scheme:dark){:root{--fg:#e8ecf6;--muted:#a3adbf;--pv:#12141a;--bgbase:#12151c;--panel:#1b202b;--panel2:#232a37;--field:#141924;--border:#39435a;--border2:#2c3446;--line:#2c3445;--btn:#262d3b;--btn-hover:#323b4e;--accent:#4c8dff;--danger:#ff6257}}
+:root{--fg:#1c2434;--muted:#5a6475;--pv:#eef2f8;--bgbase:#f2f4f8;--panel:#ffffff;--panel2:#e9edf4;--field:#ffffff;--border:#cfd6e2;--border2:#d8dfe9;--line:#dde3ec;--btn:#e6ebf2;--btn-hover:#d7dfea;--accent:#2f8fd8;--danger:#d93025;--board:#e2edf6;--board-line:#b9cee0;--board-panel:#d5e5f2;--board-border:#a8c4dc;--board-icon-filter:none;--board-dot:#7fa6c4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fg:#e8ecf6;--muted:#a3adbf;--pv:#12141a;--bgbase:#12151c;--panel:#1b202b;--panel2:#232a37;--field:#141924;--border:#39435a;--border2:#2c3446;--line:#2c3445;--btn:#262d3b;--btn-hover:#323b4e;--accent:#58b4ff;--danger:#ff6257;--board:#0d1824;--board-line:#21374c;--board-panel:#132433;--board-border:#2a4a66;--board-icon-filter:invert(1) brightness(1.6);--board-dot:#3f74a0}}
+:root[data-theme="dark"]{--fg:#e8ecf6;--muted:#a3adbf;--pv:#12141a;--bgbase:#12151c;--panel:#1b202b;--panel2:#232a37;--field:#141924;--border:#39435a;--border2:#2c3446;--line:#2c3445;--btn:#262d3b;--btn-hover:#323b4e;--accent:#58b4ff;--danger:#ff6257;--board:#0d1824;--board-line:#21374c;--board-panel:#132433;--board-border:#2a4a66;--board-icon-filter:invert(1) brightness(1.6);--board-dot:#3f74a0}
+:root[data-theme="light"]{--fg:#1c2434;--muted:#5a6475;--pv:#eef2f8;--bgbase:#f2f4f8;--panel:#ffffff;--panel2:#e9edf4;--field:#ffffff;--border:#cfd6e2;--border2:#d8dfe9;--line:#dde3ec;--btn:#e6ebf2;--btn-hover:#d7dfea;--accent:#2f8fd8;--danger:#d93025;--board:#e2edf6;--board-line:#b9cee0;--board-panel:#d5e5f2;--board-border:#a8c4dc;--board-icon-filter:none;--board-dot:#7fa6c4}
 *{box-sizing:border-box;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
 body{margin:0;min-height:100vh;background:var(--bgbase);color:var(--fg);font:16px/1.35 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;align-items:center}
 header,.box,.charge,.plist,.gl,dialog{background:var(--panel);border:1px solid var(--border);border-radius:12px}
@@ -56,9 +58,17 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
 #pvSetPanel input[type=number]{width:86px}
 #pvSetPanel .row{margin:2px 0}
 #blkWrap{display:flex;gap:8px;align-items:stretch;flex-wrap:nowrap}
-#blocklyDiv{flex:1 1 auto;min-width:320px;width:auto;height:clamp(420px,calc(100vh - 190px),820px);border-radius:10px;border:1px solid var(--border);overflow:hidden;background-color:var(--panel);background-image:radial-gradient(circle,color-mix(in srgb,var(--muted) 30%,transparent) 1px,transparent 1.2px);background-size:22px 22px}
-#inspector{flex:0 0 250px;min-width:220px;max-width:250px;max-height:none;height:clamp(420px,calc(100vh - 190px),820px);overflow:auto;padding:10px 12px;border-radius:10px}
-#blkWrap.no-palette .blocklyToolboxDiv,#blkWrap.no-palette .blocklyFlyout{display:none!important}
+#blocklyDiv{flex:1 1 auto;min-width:320px;width:auto;height:clamp(420px,calc(100vh - 190px),820px);border-radius:10px;border:1px solid var(--board-border);overflow:hidden;background-color:var(--board)}
+#inspector{flex:0 0 300px;min-width:260px;max-width:320px;max-height:none;height:clamp(420px,calc(100vh - 190px),820px);overflow:auto;padding:12px 14px;border-radius:10px}
+.insp-title{font-weight:600;font-size:16px;margin:0 0 6px}
+.insp-sec{margin-top:12px}
+.insp-sec:first-of-type{margin-top:2px}
+.insp-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+.insp-row label{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}
+#inspector .insp-row input[type=text],#inspector .insp-row input[type=number]{width:62px;text-align:center;padding:2px 4px}
+.insp-note{font-size:12px;color:var(--muted)}
+#inspector small{display:block;margin-top:10px;line-height:1.4}
+#blkWrap.no-palette .blocklyToolboxDiv,#blkWrap.no-palette .blocklyFlyout,#blkWrap.no-palette .blocklyFlyoutScrollbar{display:none!important}
 #blkWrap.no-panel #inspector{display:none!important}
 #blkTotalTNT{font-size:14px;color:var(--muted);white-space:nowrap}
 @media(max-width:820px){#blkWrap{flex-wrap:wrap}#blocklyDiv{width:100%;flex-basis:100%}#inspector{flex:1 1 100%;max-width:none;height:auto;max-height:320px}}
@@ -66,12 +76,15 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
 #inspector input[type=number],#inspector input[type=text]{width:78px}
 #inspector .row label{margin-right:6px}
 #blkStatus{flex:1;text-align:right;color:var(--muted)}
-.blocklyToolboxDiv{background:transparent!important}
-.blocklyMainBackground{stroke:none!important;fill:transparent!important}
-.blocklyFlyoutBackground{fill:rgba(120,140,180,.12)!important}
+.blocklySvg{background-color:transparent!important}
+.blocklyMainBackground{stroke:none!important}
+.blocklyFlyoutBackground{fill:var(--board-panel)!important;stroke:var(--board-border)!important;stroke-width:1px!important}
+.blocklyToolboxDiv{background:var(--board-panel)!important;border-right:1px solid var(--board-border)!important}
+.blocklyZoom>image,.blocklyZoom image,.blocklyTrash>image,.blocklyTrashLid{filter:var(--board-icon-filter)}
+.blocklyHtmlInput{background:var(--field)!important;color:var(--fg)!important;border-radius:4px}
 .blocklyTreeRow{border-radius:8px}
 </style></head><body>
-<header><button id="home" class="hide">&lt; Home</button><h2 id="title"></h2><span style="min-width:70px"></span></header>
+<header><button id="home" class="hide">&lt; Home</button><h2 id="title"></h2><button id="themeToggle" title="Toggle light/dark theme">Theme</button></header>
 <main>
 <section id="sh" class="hide"><div class="tiles">
 <button class="tile" data-go="0" style="--c:#da532c;grid-column:span 2;grid-row:span 2"><svg viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="21" cy="29" r="14"/><path d="M31 19l6-6"/><path d="M37 5v6M31 8h12M42 10l-4 3"/><path d="M13 27a8 8 0 0 1 6-6"/></svg><span>Charge Editor</span></button>
@@ -115,6 +128,7 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
   <span id="pvTick">Tick: 0</span>
   <button id="pvRings">Circles: On</button>
   <button id="pvVel">Velocity: On</button>
+  <button id="pvInterp">Interp: On</button>
   <button id="pvAna">Analysis</button>
   <button id="pvLog">Log Explosions</button>
   <button id="pvSettings">Settings</button>
@@ -2752,6 +2766,18 @@ class Simulator{
     for(const t of list){t.b=bucketOf(t.x,t.y,t.z);const k=key(t.b);if(!this.groups.has(k))this.groups.set(k,new Set());this.groups.get(k).add(t);}}
   tick(first=false){for(const t of this.tnt)this.tickTNT(t,first);
     this.tnt=this.tnt.filter(t=>{if(t.removed){const g=this.groups.get(key(t.b));if(g)g.delete(t);return false}return true});}
+  injectBatch(list){
+    if(!list||!list.length)return;
+    for(const t of list){
+      t.b=bucketOf(t.x,t.y,t.z);const k0=key(t.b);
+      if(!this.groups.has(k0))this.groups.set(k0,new Set());
+      this.groups.get(k0).add(t);
+      this.tnt.push(t);
+      this.tickTNT(t,true);
+    }
+    this.tnt=this.tnt.filter(t=>{if(t.removed){const g=this.groups.get(key(t.b));if(g)g.delete(t);return false}return true});
+    for(const t of list){if(!t.removed){if(Math.abs(t.vx)>10)t.vx=0;if(Math.abs(t.vy)>10)t.vy=0;if(Math.abs(t.vz)>10)t.vz=0;}}
+  }
   tickTNT(t,first){
     t.loaded=true;t.vy-=0.04;const T=this.terrain;
     if(!T){t.x+=t.vx;t.y+=t.vy;t.z+=t.vz}
@@ -2962,18 +2988,18 @@ $("#s4").innerHTML=`<p><b>TNTSim Web</b> — a browser version of TNTSim for des
 <p><b>-- Charge Editor --</b><br>Each charge is a configurable batch of TNT: TNT Count (×8 TNT, or ×1 with Single), Schedule Count (used by the breadboards), Fuse Timer* (only applies when both Cancel X and Cancel Z are checked; otherwise fuse is 1), Cancel X / Cancel Z (stop random sideways momentum), and Single. Use Insert before / Insert after / Remove to change the charge list. Preset: Empty and Preset: Nuclear Explosion fill the charges. Save preset stores all charges + both breadboards with a name, build time and folder; Presets... lists, loads, deletes and imports/exports .payload (XML) and .zip files.</p>
 <p><b>-- Breadboard Editor --</b><br>Breadboards define the order in which charges are created. Rows are charges plus the yellow Fire row; columns are rails. Left-click or scroll to cycle an observer (Shift+click cycles backwards), right-click clears it. "O" is an input (observer facing down), arrows point in the output direction, arrows + "X" are outputs that also power the bottom rails, and "O"+"X" passes input straight down. Scheduling is followed while a charge's schedule count is still above zero; otherwise the Continuation board is followed. Reaching the Fire row ends the payload.</p>
 <p><b>-- Simulator --</b><br>KABOOM! builds the payload and opens the 3D preview. Analyze runs 80 ticks and graphs MSPT and TNT count. Payload Y is the spawn height, Floor Y is the ground height. Terrain can be Flat or Generated (seed, height, feature size); generated terrain stops TNT on taller columns but isn't destroyed by explosions. Even Spacing places random-momentum TNT evenly around the circle; Show Velocity draws green velocity lines. Saved payloads lists both Charge Editor payload presets and Block Coding presets: click <b>Select</b> on a preset (payload or block) and then press <b>KABOOM!</b> or <b>Analyze</b> to run/analyze that preset; click Select again to go back to the current Charge Editor payload. <b>Open blocks</b> jumps to Block Coding with that block preset loaded.</p>
-<p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z, and Offset X/Y/Z in blocks relative to (0, Payload Y, 0); offsets default 0 and are omitted from saved JSON when 0), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
+<p><b>-- Block Coding --</b><br>A Scratch-like block editor (built with Blockly). Drag blocks from the left palette; click a block to edit it on the right. Blocks: <b>when ▶ clicked</b> (start block with only a bottom connection; connect blocks below it; all top-level start blocks run together), <b>spawn TNT</b> (Count, Multiplier, Fuse in ticks, Cancel X/Z, and Offset X/Y/Z in blocks relative to (0, Payload Y, 0); offsets default 0 and are omitted from saved JSON when 0), <b>wait N ticks</b> (delays the blocks below it by N simulation ticks — their TNT spawns later), <b>freeze (pause simulation)</b> (pauses like the Pause button when the simulation reaches that point; press Play/Pause to continue), <b>set tick rate to N tps</b> (changes the simulation TPS box and speed from that point on, with a warning in the Explosion Log when MSPT is too high to keep up), <b>repeat N times</b>, and <b>for i = A to B step S</b> (variable name editable, default i; negative step counts down; bounds/step can use outer loop variables). Spawn Count, Multiplier and Fuse accept integers or expressions using loop variables, e.g. <code>i</code>, <code>i*8</code>, <code>10-i</code>. Press <b>Run ▶</b> to test in the 3D preview. <b>Clear</b> empties the workspace. The first time you open it you get the <b>basic nuke</b> example. <b>Presets…</b> has built-ins (basic nuke, mk6 nuke, stabs, mushroom nukes) plus your saved presets; <b>Add</b> puts a preset above your current blocks, <b>Load</b> replaces the workspace, <b>Export</b> saves .json/.payload/.zip, and <b>Import</b> accepts those formats.</p>
 <p><b>-- Fire Control --</b><br>Enter each payload's type, build time, origin X/Z and target X/Z to get the dropper count and trim per axis plus the total time.</p>
-<p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step 1 tick</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Velocity</b> (green velocity lines on/off), <b>Analysis</b> (live MSPT graph: average/median/min/max, value over time and histogram), <b>Log Explosions</b> (opens a right-side console that shrinks the simulation and adds a line only when TNT explode, e.g. “tick:12  5 tnt exploded”, ending with an “All TNT exploded” message), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — explosion circles and velocity lines), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button and drag to look around (Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
+<p><b>-- Preview --</b><br>The simulation fills the whole window (not a square). Top bar: <b>Pause/Play</b> (stop time, also P), <b>Restart</b> (rebuilds the payload from tick 0 — if paused it stays paused), <b>Step 1 tick</b> (advance one tick, also T), <b>TPS</b> (ticks per second, default 20), current <b>Tick</b> counter, <b>Circles</b> (orange explosion rings on/off), <b>Velocity</b> (green velocity lines on/off), <b>Analysis</b> (live MSPT graph: average/median/min/max, value over time and histogram), <b>Log Explosions</b> (opens a right-side console that shrinks the simulation and adds a line only when TNT explode, e.g. “tick:12  5 tnt exploded”, plus tick rate/freeze/lag-warning lines, ending with an “All TNT exploded” message), <b>Settings</b> (grid cell size, grid size — 0 = infinite grid that follows the camera — explosion circles and velocity lines), and <b>Exit</b>. Camera controls: WASD move, Space/Shift up/down, scroll wheel changes fly speed, hold the Right mouse button and drag to look around (Arrow keys rotate too), Esc/Tab or Exit leaves. The HUD shows MSPT, TNT count, FPS, fly speed and the camera X/Y/Z coordinates.</p>
 <p><b>-- Physics notes --</b><br>The simulation runs at 20 ticks per second. Each tick: gravity -0.04, velocity drag ×0.98, floor at y=0. When a TNT explodes, every other loaded TNT within 8 blocks (27 neighbouring 16-block buckets) is pushed away with velocity (1 - distance/8). Orange rings mark explosions.</p>
 <p><b>-- Credits --</b><br>Original TNTSim and LibTNT simulation by <b>bmb0136</b> — https://github.com/bmb0136/TNTSim. Block editor built with <b>Google Blockly</b> (Apache License 2.0). This web/block edition is an unofficial community version with unknown original HTML author. Not affiliated with Mojang or cubicmeter.</p>`;
 
 // ================= Preview =================
 const cv=$("#cv"),g=cv.getContext("2d");let pvOn=false,sim,pst,cam,yaw,pitch,running,acc,lastT,lastMSPT=0,fps=0,lastRGL=0,lastFrame=0,pvSpeed=1;const keys={};
 let simTick=0,simTotalTNT=0,pvTps=20,previewProvider=null;
-let msptHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false,conLogLines=[],conDirty=false,prevExplCount=0;
+let msptHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false,conLogLines=[],conDirty=false,prevExplCount=0,planState=null,lagWarnTps=null,lastLagWarnTick=-999;
 const HIST_MAX=400;
-const pvSettings={gridCell:100,gridExtent:0,rings:true,tps:20};
+const pvSettings={gridCell:100,gridExtent:0,rings:true,interp:true,tps:20};
 try{const _ps=JSON.parse(localStorage.getItem("tntsim.pvsettings")||"null");if(_ps&&typeof _ps==="object")Object.assign(pvSettings,_ps);}catch(e){}
 const savePvSettings=()=>{try{localStorage.setItem("tntsim.pvsettings",JSON.stringify(pvSettings))}catch(e){}};
 function syncCanvasSize(){const st=$("#stage");const w=Math.max(1,Math.round(st.clientWidth)),h=Math.max(1,Math.round(st.clientHeight));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;glc.width=w;glc.height=h;}return {w,h};}
@@ -2989,15 +3015,50 @@ function updateConsoleLog(){
   el.textContent=conLogLines.join("\n");
   el.scrollTop=el.scrollHeight;conDirty=false;
 }
+function updateConsoleLogForce(){const el=$("#conLog");if(!el)return;el.textContent=conLogLines.join("\n");el.scrollTop=el.scrollHeight;conDirty=false;}
+function cfLog(line){conLogLines.push(line);if(conLogLines.length>5000)conLogLines.shift();conDirty=true;}
+function planTotalTNT(plan){let n=0;if(plan&&plan.events)for(const ev of plan.events)if(ev.type==="spawn"&&ev.tnts)n+=ev.tnts.length;return n;}
+function makePlanSim(st,plan){
+  const T=st.terrain?new Terrain(st.floorY||0,st.terrain.seed,st.terrain.amp,st.terrain.size):null;
+  return new Simulator(st.payloadY,[],st.floorY||0,T);
+}
+function applyTpsEvent(v,tick){
+  const tps=clamp(Math.round(+v||20),1,1000);
+  pvSettings.tps=tps;pvTps=tps;savePvSettings();
+  const el=$("#pvTps");if(el&&document.activeElement!==el)el.value=tps;
+  cfLog(`tick:${tick}  tick rate set to ${tps} tps`);
+  const budget=1000/tps;
+  if(lastMSPT>budget)cfLog(`tick:${tick}  lag: ${lastMSPT.toFixed(1)}ms > ${budget.toFixed(1)}ms`);
+}
+function processPlanDue(tick){
+  if(!planState)return false;
+  const evs=planState.plan.events;
+  while(planState.ptr<evs.length&&evs[planState.ptr].tick<=tick){
+    const ev=evs[planState.ptr++];
+    if(ev.type==="spawn"){if(ev.tnts&&ev.tnts.length)sim.injectBatch(ev.tnts);}
+    else if(ev.type==="tps"){applyTpsEvent(ev.value,tick);}
+    else if(ev.type==="freeze"){running=false;cfLog(`tick:${tick}  freeze — simulation paused (press Play to continue)`);return true;}
+  }
+  return false;
+}
 function tickSim(){
+  if(!pvOn||!sim)return;
+  if(planState&&processPlanDue(simTick)){updateTickUI();updateConsoleStats();syncPvUi();return;}
   const t0=performance.now();
   sim.tick();
   lastMSPT=performance.now()-t0;
   simTick++;
-  msptHist.push(lastMSPT);if(msptHist.length>HIST_MAX)msptHist.shift();
   const nowExpl=sim.explosions.length,dExpl=nowExpl-prevExplCount;prevExplCount=nowExpl;
-  if(dExpl>0){conLogLines.push(`tick:${simTick}  ${dExpl} tnt exploded`);if(conLogLines.length>5000)conLogLines.shift();conDirty=true;}
-  if(conAllDoneTick<0&&simTotalTNT>0&&sim.tnt.length===0){conAllDoneTick=simTick;conLogLines.push(`=== All TNT exploded at tick ${simTick}! ===`);conDirty=true;}
+  if(sim.tnt.length>0||dExpl>0){msptHist.push(lastMSPT);if(msptHist.length>HIST_MAX)msptHist.shift();}
+  if(dExpl>0)cfLog(`tick:${simTick}  ${dExpl} tnt exploded`);
+  if(planState){if(processPlanDue(simTick))syncPvUi();}
+  const allSpawned=!planState||planState.ptr>=planState.plan.events.length;
+  if(conAllDoneTick<0&&simTotalTNT>0&&sim.tnt.length===0&&allSpawned){conAllDoneTick=simTick;cfLog(`=== All TNT exploded at tick ${simTick}! ===`);}
+  const tpsNow=clamp(+pvSettings.tps||20,1,1000),budget=1000/tpsNow;
+  if(lastMSPT>budget&&(lagWarnTps!==tpsNow||simTick-lastLagWarnTick>60)){
+    lagWarnTps=tpsNow;lastLagWarnTick=simTick;
+    cfLog(`tick:${simTick}  lag: ${lastMSPT.toFixed(1)}ms > ${budget.toFixed(1)}ms`);
+  }
   updateTickUI();updateConsoleStats();
 }
 function syncPvUi(){
@@ -3008,43 +3069,55 @@ function syncPvUi(){
   const ext=$("#setExtent");if(ext&&document.activeElement!==ext)ext.value=pvSettings.gridExtent;
   const sr=$("#setRings");if(sr)sr.checked=!!pvSettings.rings;
   const vel=$("#pvVel");if(vel){const on=pst?!!pst.showVel:true;vel.textContent="Velocity: "+(on?"On":"Off");vel.classList.toggle("on",on);}
+  const itp=$("#pvInterp");if(itp){const on=pvSettings.interp!==false;itp.textContent="Interp: "+(on?"On":"Off");itp.classList.toggle("on",on);}
   const sv=$("#setVel");if(sv)sv.checked=pst?!!pst.showVel:true;
+  const tpsEl=$("#pvTps");if(tpsEl&&document.activeElement!==tpsEl)tpsEl.value=clamp(+pvSettings.tps||20,1,1000);
 }
 function togglePause(){if(!pvOn)return;running=!running;acc=0;syncPvUi();}
 function stepTick(){if(!pvOn||!sim)return;running=false;acc=0;tickSim();syncPvUi();}
 function resetSimState(){
   if(!pvOn)return;
   let r=null;
-  try{r=previewProvider?previewProvider():{st:pst,tntList:null};}catch(err){console.warn("restart failed",err);}
-  if(!r||!r.st)r={st:pst,tntList:null};
-  pst=r.st;
-  sim=createSim(r.tntList?{...r.st,tntList:r.tntList}:r.st);
-  simTotalTNT=sim.tnt.length+sim.explosions.length;
+  try{r=previewProvider?previewProvider():null;}catch(err){console.warn("restart failed",err);}
+  if(!r||!r.st)r={st:pst,tntList:(pst&&pst.tntList)||null,plan:null};
+  pst=r.st;planState=null;
+  if(r.plan){sim=makePlanSim(r.st,r.plan);planState={plan:r.plan,ptr:0};simTotalTNT=planTotalTNT(r.plan);}
+  else{sim=createSim(r.tntList?{...r.st,tntList:r.tntList}:r.st);simTotalTNT=sim.tnt.length+sim.explosions.length;}
+  const wasRunning=running;
   simTick=0;acc=0;lastMSPT=0;lastT=performance.now();
-  msptHist=[];conLogLines=[];conDirty=true;prevExplCount=sim.explosions.length;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
-  if(prevExplCount>0)conLogLines.push(`tick:0  ${prevExplCount} tnt exploded`);
-  if(conAllDoneTick===0)conLogLines.push("=== All TNT exploded at tick 0! ===");
+  msptHist=[];conLogLines=[];conDirty=true;conAllDoneTick=-1;lagWarnTps=null;lastLagWarnTick=-999;
+  prevExplCount=0;
+  running=wasRunning;
+  if(planState)processPlanDue(0);
+  const nowExpl=sim.explosions.length,d0=nowExpl-prevExplCount;prevExplCount=nowExpl;
+  if(d0>0)cfLog(`tick:0  ${d0} tnt exploded`);
+  const allSpawned=!planState||planState.ptr>=planState.plan.events.length;
+  if(simTotalTNT>0&&sim.tnt.length===0&&allSpawned){conAllDoneTick=0;cfLog("=== All TNT exploded at tick 0! ===");}
   updateConsoleStats();if(pvConsoleOn)updateConsoleLogForce();syncPvUi();
 }
-function updateConsoleLogForce(){const el=$("#conLog");if(!el)return;el.textContent=conLogLines.join("\n");el.scrollTop=el.scrollHeight;conDirty=false;}
-function startPreview(st,tntList=null,provider=null){
+function startPreview(st,tntList=null,provider=null,plan=null){
   document.activeElement.blur();
   previewProvider=provider;
-  pst=st;sim=createSim(tntList?{...st,tntList}:st);
-  simTotalTNT=sim.tnt.length+sim.explosions.length;
+  pst=st;planState=null;
+  if(plan){sim=makePlanSim(st,plan);planState={plan,ptr:0};simTotalTNT=planTotalTNT(plan);}
+  else{sim=createSim(tntList?{...st,tntList}:st);simTotalTNT=sim.tnt.length+sim.explosions.length;}
   cam={x:25,y:pst.payloadY+20,z:25};pitch=Math.PI/4;yaw=5*Math.PI/4;pvSpeed=1;
   pvTps=clamp(Math.round(+pvSettings.tps||20),1,1000);
   running=true;acc=0;lastMSPT=0;lastT=performance.now();simTick=0;
-  msptHist=[];conLogLines=[];conDirty=true;prevExplCount=sim.explosions.length;conAllDoneTick=(simTotalTNT>0&&sim.tnt.length===0)?0:-1;
-  if(prevExplCount>0)conLogLines.push(`tick:0  ${prevExplCount} tnt exploded`);
-  if(conAllDoneTick===0)conLogLines.push("=== All TNT exploded at tick 0! ===");
+  msptHist=[];conLogLines=[];conDirty=true;conAllDoneTick=-1;lagWarnTps=null;lastLagWarnTick=-999;
+  prevExplCount=0;
   pvAnaOn=false;pvConsoleOn=false;
   pvOn=true;
   $("#pv").classList.remove("hide");
   $("#pvAnaPanel").classList.add("hide");$("#pvAna").classList.remove("on");
   $("#pvConsole").classList.add("hide");$("#pvLog").classList.remove("on");const cl=$("#conLog");if(cl)cl.textContent="";
   $("#pvSetPanel").classList.add("hide");$("#pvSettings").classList.remove("on");
-  $("#pvTps").value=pvTps;
+  if(planState)processPlanDue(0);
+  const nowExpl=sim.explosions.length,d0=nowExpl-prevExplCount;prevExplCount=nowExpl;
+  if(d0>0)cfLog(`tick:0  ${d0} tnt exploded`);
+  const allSpawned=!planState||planState.ptr>=planState.plan.events.length;
+  if(simTotalTNT>0&&sim.tnt.length===0&&allSpawned){conAllDoneTick=0;cfLog("=== All TNT exploded at tick 0! ===");}
+  $("#pvTps").value=clamp(+pvSettings.tps||20,1,1000);
   updateConsoleStats();syncPvUi();
   syncCanvasSize();
   requestAnimationFrame(frame);
@@ -3052,10 +3125,10 @@ function startPreview(st,tntList=null,provider=null){
 $("#go").onclick=()=>{
   if(simSel&&simSel.kind==="block"){
     try{
-      const {st,list}=simBlockPresetPayload(simSel.preset);
-      if(!list.length){note("That block preset didn’t spawn any TNT.");return;}
-      note(`Running block preset "${simSel.preset.name}" (${list.length} TNT)…`);
-      startPreview(st,list,()=>{const r=simBlockPresetPayload(simSel.preset);return {st:r.st,tntList:r.list};});
+      const r=simBlockPresetPayload(simSel.preset);
+      if(!r.count){note("That block preset didn’t spawn any TNT.");return;}
+      note(`Running block preset "${simSel.preset.name}" (${r.count} TNT)…`);
+      startPreview(r.st,null,()=>{const q=simBlockPresetPayload(simSel.preset);return {st:q.st,plan:q.plan};},r.plan);
     }catch(err){note(`Block preset error: ${err.message||err}`);}
     return;
   }
@@ -3077,6 +3150,7 @@ $("#pvStep").onclick=()=>stepTick();
 $("#pvTps").addEventListener("input",()=>{pvSettings.tps=clamp(Math.round(+$("#pvTps").value||20),1,1000);pvTps=pvSettings.tps;savePvSettings();});
 $("#pvRings").onclick=()=>{pvSettings.rings=!pvSettings.rings;savePvSettings();syncPvUi();};
 $("#pvVel").onclick=()=>{if(pst)pst.showVel=!pst.showVel;syncPvUi();};
+$("#pvInterp").onclick=()=>{pvSettings.interp=(pvSettings.interp===false);savePvSettings();syncPvUi();};
 $("#pvAna").onclick=()=>{pvAnaOn=!pvAnaOn;$("#pvAnaPanel").classList.toggle("hide",!pvAnaOn);$("#pvAna").classList.toggle("on",pvAnaOn);};
 $("#pvLog").onclick=()=>{pvConsoleOn=!pvConsoleOn;$("#pvConsole").classList.toggle("hide",!pvConsoleOn);$("#pvLog").classList.toggle("on",pvConsoleOn);};
 $("#pvSettings").onclick=()=>{const hid=$("#pvSetPanel").classList.toggle("hide");$("#pvSettings").classList.toggle("on",!hid);if(!hid)syncPvUi();};
@@ -3351,16 +3425,16 @@ function frame(now){
   if(keys.Space&&!sh)cam.y+=mv;else if(sh&&!keys.Space)cam.y-=mv;
   const mvv=(v,k)=>{cam.x+=v.x*k;cam.y+=v.y*k;cam.z+=v.z*k};
   if(keys.KeyW&&!keys.KeyS)mvv(Fw,mv);if(keys.KeyS&&!keys.KeyW)mvv(Fw,-mv);
-  const side={x:-Fw.z,y:0,z:Fw.x};if(keys.KeyD&&!keys.KeyA)mvv(side,mv);if(keys.KeyA&&!keys.KeyD)mvv(side,-mv);
+  if(keys.KeyD&&!keys.KeyA)mvv(R,mv);if(keys.KeyA&&!keys.KeyD)mvv(R,-mv);
   basis();
-  const interval=1000/(clamp(+pvSettings.tps||20,1,1000));
+  const getInterval=()=>1000/(clamp(+pvSettings.tps||20,1,1000));
   if(running){
     acc+=dt*1000;let guard=0;
-    while(acc>=interval&&guard++<500){tickSim();acc-=interval;}
+    while(acc>=getInterval()&&guard++<500){acc-=getInterval();tickSim();}
     if(guard>=500)acc=0;
   }
   const col=getComputedStyle(document.body).color,bg=getComputedStyle(document.documentElement).getPropertyValue("--pv").trim();
-  const f=running?clamp(acc/interval,0,1):0;
+  const f=(running&&pvSettings.interp!==false)?clamp(acc/getInterval(),0,1):0;
   const focal=H/2;
   if(glr){
     const _t0=performance.now();renderGL(f,bg,W,H);lastRGL=performance.now()-_t0;g.clearRect(0,0,W,H);g.lineWidth=1;
@@ -3417,10 +3491,19 @@ let anBusy=false;
 $("#an").onclick=async()=>{
   if(anBusy)return;anBusy=true;
   const box=$("#ana");box.classList.remove("hide");$("#prog").classList.remove("hide");$("#g0").classList.add("hide");$("#g1").classList.add("hide");
-  let _simSt;
-  if(simSel&&simSel.kind==="block"){try{const r=simBlockPresetPayload(simSel.preset);_simSt=r.st;}catch(err){$("#prog").textContent="Error: "+(err.message||err);anBusy=false;return;}}
-  const s=createSim(_simSt||simSettings()),mspt=[],cnt=[];
+  let _simSt=null,_plan=null;
+  if(simSel&&simSel.kind==="block"){try{const r=simBlockPresetPayload(simSel.preset);_simSt=r.st;_plan=r.plan;}catch(err){$("#prog").textContent="Error: "+(err.message||err);anBusy=false;return;}}
+  let s;
+  if(_plan){
+    const T=_simSt.terrain?new Terrain(_simSt.floorY||0,_simSt.terrain.seed,_simSt.terrain.amp,_simSt.terrain.size):null;
+    s=new Simulator(_simSt.payloadY,[],_simSt.floorY||0,T);
+    _plan._pp={ptr:0};
+    const injectDue=tick=>{const pp=_plan._pp;while(pp.ptr<_plan.events.length&&_plan.events[pp.ptr].tick<=tick){const ev=_plan.events[pp.ptr++];if(ev.type==="spawn"&&ev.tnts&&ev.tnts.length)s.injectBatch(ev.tnts);}};
+    injectDue(0);
+  }else s=createSim(_simSt||simSettings());
+  const mspt=[],cnt=[];
   for(let i=0;i<80;i++){cnt.push(s.tnt.length);const t0=performance.now();s.tick();mspt.push(performance.now()-t0);
+    if(_plan){const pp2=_plan._pp;while(pp2.ptr<_plan.events.length&&_plan.events[pp2.ptr].tick<=i+1){const ev=_plan.events[pp2.ptr++];if(ev.type==="spawn"&&ev.tnts&&ev.tnts.length)s.injectBatch(ev.tnts);}}
     $("#prog").textContent=`Loading... ${i+1}/80`;await new Promise(r=>setTimeout(r))}
   $("#prog").classList.add("hide");$("#g0").classList.remove("hide");$("#g1").classList.remove("hide");
   graph($("#g0"),"MSPT",mspt);graph($("#g1"),"TNT",cnt);anBusy=false;
@@ -3716,24 +3799,39 @@ function blkSpawnTotalText(c){
   try{const n=clamp(blkEvalExpr(c.count===undefined?0:c.count,{}),0,BLK_MAX_COUNT),m=clamp(blkEvalExpr(c.mult===undefined?1:c.mult,{}),0,BLK_MAX_COUNT);return "= "+(n*m)+" TNT per run";}
   catch(e){return "= Count × Multiplier TNT per run (uses loop variable — evaluated when run)";}
 }
+function normalizeStartNode(node){
+  if(!node||typeof node!=="object")return node;
+  if(node.type==="tnt_start"&&node.inputs&&node.inputs.DO){
+    const inner=node.inputs.DO&&node.inputs.DO.block;
+    delete node.inputs.DO;
+    if(Object.keys(node.inputs).length===0)delete node.inputs;
+    if(inner&&!node.next)node.next={block:inner};
+  }
+  if(node.next&&node.next.block)normalizeStartNode(node.next.block);
+  if(node.inputs)for(const k of Object.keys(node.inputs)){const b=node.inputs[k]&&node.inputs[k].block;if(b)normalizeStartNode(b);}
+  return node;
+}
+function normalizeBlockState(state){
+  try{if(state&&state.blocks&&Array.isArray(state.blocks.blocks))state.blocks.blocks.forEach(normalizeStartNode);}catch(e){}
+  return state;
+}
+function firstBlockAfterStart(top){return (top.getNextBlock&&top.getNextBlock())||(top.getInputTargetBlock&&top.getInputTargetBlock("DO"))||null;}
 function defineCustomBlocks(){
   if(Blockly.Blocks["tnt_spawn"])return;
   Blockly.defineBlocksWithJsonArray([{
     type:"tnt_start",
     message0:"when %1 clicked",
     args0:[{type:"field_label",text:"▶"}],
-    message1:"%1",
-    args1:[{type:"input_statement",name:"DO"}],
-    colour:"#FFBF00",
-    hat:"cap",
-    tooltip:"Start of the program. Everything inside runs once, top to bottom."
+    colour:"#2f86d8",
+    nextStatement:null,
+    tooltip:"Start of the program. Blocks connected below it run once, top to bottom."
   }]);
   Blockly.Blocks["tnt_spawn"]={
     init:function(){
       this._cfg=blkCfgDefaults();
       this.appendDummyInput().appendField("spawn TNT").appendField(new Blockly.FieldLabel(""),"SUMMARY");
       this.setPreviousStatement(true);this.setNextStatement(true);
-      this.setColour("#FF6680");
+      this.setColour("#2f9bb8");
       this.setTooltip("Spawns TNT. Click this block to edit Count, Multiplier, Cancel X/Z, Fuse and Offset X/Y/Z on the right.");
       this.refreshSummary();
     },
@@ -3755,11 +3853,11 @@ function defineCustomBlocks(){
   };
   Blockly.Blocks["tnt_loop"]={
     init:function(){
-      this.appendDummyInput().appendField("repeat").appendField(new Blockly.FieldNumber(3,1,1000,1),"TIMES").appendField("times");
+      this.appendDummyInput().appendField("repeat").appendField(new Blockly.FieldNumber(3,1,1000000000,1),"TIMES").appendField("times");
       this.appendStatementInput("DO");
       this.setPreviousStatement(true);this.setNextStatement(true);
-      this.setColour("#FFAB19");
-      this.setTooltip("Repeats the blocks inside this loop this many times.");
+      this.setColour("#3a5f94");
+      this.setTooltip("Repeats the blocks inside this loop this many times (no 1000 limit; large counts still stop at the simulation execution cap).");
     }
   };
   Blockly.Blocks["tnt_for"]={
@@ -3769,8 +3867,32 @@ function defineCustomBlocks(){
       this.appendDummyInput().appendField("step").appendField(new Blockly.FieldTextInput("1",numV),"STEP");
       this.appendStatementInput("DO").appendField("do");
       this.setPreviousStatement(true);this.setNextStatement(true);
-      this.setColour("#FFAB19");
+      this.setColour("#3a5f94");
       this.setTooltip("For loop: runs the blocks inside with variable = FROM, FROM+STEP, ... until it passes TO. Use the variable (default i) in Spawn TNT Count/Multiplier/Fuse or in inner loops. STEP and bounds can be expressions using outer loop variables.");
+    }
+  };
+  Blockly.Blocks["tnt_wait"]={
+    init:function(){
+      this.appendDummyInput().appendField("wait").appendField(new Blockly.FieldTextInput("1",v=>String(blkExprClean(v))),"TICKS").appendField("ticks");
+      this.setPreviousStatement(true);this.setNextStatement(true);
+      this.setColour("#4a86a8");
+      this.setTooltip("Waits this many simulation ticks before running the blocks below it (their TNT spawns that many ticks later). Ticks can be an expression using loop variables.");
+    }
+  };
+  Blockly.Blocks["tnt_freeze"]={
+    init:function(){
+      this.appendDummyInput().appendField("freeze (pause simulation)");
+      this.setPreviousStatement(true);this.setNextStatement(true);
+      this.setColour("#527ba8");
+      this.setTooltip("Same as pressing the Pause button when the simulation reaches this point. Press Play/Pause to continue.");
+    }
+  };
+  Blockly.Blocks["tnt_tps"]={
+    init:function(){
+      this.appendDummyInput().appendField("set tick rate to").appendField(new Blockly.FieldTextInput("20",v=>String(blkExprClean(v))),"TPS").appendField("tps");
+      this.setPreviousStatement(true);this.setNextStatement(true);
+      this.setColour("#3f6f99");
+      this.setTooltip("Changes the simulation TPS (and the TPS box) from this point onward. Warns in the explosion log if MSPT is too high to keep up.");
     }
   };
 }
@@ -3788,9 +3910,9 @@ function blockStateCount(state,cfg){
         total+=clamp(blkEvalExpr(sc.count===undefined?0:sc.count,scope),0,BLK_MAX_COUNT)*clamp(blkEvalExpr(sc.mult===undefined?1:sc.mult,scope),0,BLK_MAX_COUNT);
         if(total>=LIMIT){total=LIMIT;stopped=true;}
       }else if(node.type==="tnt_loop"){
-        const times=clamp(Math.round(+((node.fields||{}).TIMES)||1),1,1000);
+        const times=Math.max(1,Math.round(+((node.fields||{}).TIMES)||1));
         const inner=node.inputs&&node.inputs.DO&&node.inputs.DO.block;
-        for(let i=0;i<times&&!stopped;i++)runStack(inner,scope);
+        if(inner)for(let i=0;i<times&&!stopped;i++){runStack(inner,scope);if(stopped)break;}
       }else if(node.type==="tnt_for"){
         const f=node.fields||{},name=blkIdent(f.VAR||"i");
         const from=blkEvalExpr(f.FROM,scope),to=blkEvalExpr(f.TO,scope);
@@ -3802,8 +3924,14 @@ function blockStateCount(state,cfg){
     }
   };
   const tops=(state&&state.blocks&&state.blocks.blocks)||[];
-  for(const top of tops){if(top.type!=="tnt_start")continue;if(stopped)break;runStack(top.inputs&&top.inputs.DO&&top.inputs.DO.block,{});}
+  for(const top of tops){if(top.type!=="tnt_start")continue;if(stopped)break;runStack((top.inputs&&top.inputs.DO&&top.inputs.DO.block)||(top.next&&top.next.block),{});}
   return {count:total,stopped};
+}
+function updateGridTheme(){
+  try{
+    const dot=getComputedStyle(document.documentElement).getPropertyValue("--board-dot").trim()||"#7fa6c4";
+    document.querySelectorAll("#blocklyDiv pattern line").forEach(l=>l.setAttribute("stroke",dot));
+  }catch(e){}
 }
 function blkUpdateTotalTNT(){
   const el=$("#blkTotalTNT");if(!el)return;
@@ -3826,15 +3954,23 @@ function initBlocks(){
     sounds:false,
     trashcan:true,
     zoom:{controls:true,wheel:true,startScale:0.9,minScale:0.5,maxScale:1.5},
-    grid:{spacing:24,length:3,colour:"rgba(120,130,150,.28)",snap:true},
+    grid:{spacing:24,length:2,colour:"#7fa6c4",snap:true},
     move:{scrollbars:true,drag:true,wheel:true},
-    toolbox:{kind:"flyoutToolbox",contents:[{kind:"block",type:"tnt_start"},{kind:"block",type:"tnt_spawn"},{kind:"block",type:"tnt_loop"},{kind:"block",type:"tnt_for"}]}
+    toolbox:{kind:"flyoutToolbox",contents:[{kind:"block",type:"tnt_start"},{kind:"block",type:"tnt_spawn"},{kind:"block",type:"tnt_wait"},{kind:"block",type:"tnt_freeze"},{kind:"block",type:"tnt_tps"},{kind:"block",type:"tnt_loop"},{kind:"block",type:"tnt_for"}]}
   });
   let st=null;try{st=JSON.parse(localStorage.getItem(BLK_KEY)||"null")}catch(e){}
-  try{Blockly.serialization.workspaces.load(st||BLK_DEFAULT,blkWs)}catch(e){Blockly.serialization.workspaces.load(BLK_DEFAULT,blkWs)}
+  const stateToLoad=normalizeBlockState(JSON.parse(JSON.stringify(st||BLK_DEFAULT)));
+  try{Blockly.serialization.workspaces.load(stateToLoad,blkWs)}catch(e){Blockly.serialization.workspaces.load(normalizeBlockState(JSON.parse(JSON.stringify(BLK_DEFAULT))),blkWs)}
+  try{
+    const fl=(blkWs.getFlyout&&blkWs.getFlyout(true))||(blkWs.getFlyout&&blkWs.getFlyout());
+    if(fl){fl.GAP_Y=2;fl.GAP_X=2;fl.MARGIN=4;
+      const lt=fl.targetWorkspace&&fl.targetWorkspace.options&&fl.targetWorkspace.options.languageTree;
+      if(lt&&fl.show)fl.show(lt);else if(fl.reflow)fl.reflow();
+    }
+  }catch(e){}
   blkWs.addChangeListener(onBlkChange);
   window.addEventListener("resize",()=>{if(blkWs)Blockly.svgResize(blkWs)});
-  updateBlkInspector(null);blkUpdateTotalTNT();
+  updateBlkInspector(null);blkUpdateTotalTNT();updateGridTheme();
 }
 function onBlkChange(ev){
   if(blkGuard)return;
@@ -3867,12 +4003,19 @@ function updateBlkInspector(block,refreshOnly){
     blkSel=block.id;body.dataset.kind=block.type;
     if(block.type==="tnt_spawn"){
       const c=block._cfg||blkCfgDefaults();
-      body.innerHTML=`<div class="row"><b>Spawn TNT</b></div>
-<div class="row">TNT Count <input id="bCount" type="text" value="${esc(String(c.count))}"> Multiplier <input id="bMult" type="text" value="${esc(String(c.mult))}"></div>
-<div class="row" id="bTot">${esc(blkSpawnTotalText(c))}</div>
-<div class="row"><label><input id="bCX" type="checkbox"${c.cancelX?" checked":""}> Cancel X</label><label><input id="bCZ" type="checkbox"${c.cancelZ?" checked":""}> Cancel Z</label></div>
-<div class="row">Fuse <input id="bFuse" type="text" value="${esc(String(c.fuse))}"> ticks</div>
-<div class="row">Offset X <input id="bOffX" type="text" value="${esc(String(c.offsetX===undefined?0:c.offsetX))}"> Y <input id="bOffY" type="text" value="${esc(String(c.offsetY===undefined?0:c.offsetY))}"> Z <input id="bOffZ" type="text" value="${esc(String(c.offsetZ===undefined?0:c.offsetZ))}"> blocks</div>
+      body.innerHTML=`<div class="insp-title">Spawn TNT</div>
+<div class="insp-sec">
+  <div class="insp-row"><label>Count <input id="bCount" type="text" value="${esc(String(c.count))}"></label><label>Multiplier <input id="bMult" type="text" value="${esc(String(c.mult))}"></label></div>
+  <div class="insp-note" id="bTot">${esc(blkSpawnTotalText(c))}</div>
+</div>
+<div class="insp-sec">
+  <div class="insp-row"><label><input id="bCX" type="checkbox"${c.cancelX?" checked":""}> Cancel X</label><label><input id="bCZ" type="checkbox"${c.cancelZ?" checked":""}> Cancel Z</label></div>
+  <div class="insp-row"><label>Fuse <input id="bFuse" type="text" value="${esc(String(c.fuse))}"> ticks</label></div>
+</div>
+<div class="insp-sec">
+  <div class="insp-note">Spawn offset (blocks)</div>
+  <div class="insp-row"><label>X <input id="bOffX" type="text" value="${esc(String(c.offsetX===undefined?0:c.offsetX))}"></label><label>Y <input id="bOffY" type="text" value="${esc(String(c.offsetY===undefined?0:c.offsetY))}"></label><label>Z <input id="bOffZ" type="text" value="${esc(String(c.offsetZ===undefined?0:c.offsetZ))}"></label></div>
+</div>
 <small>Spawns Count × Multiplier TNT at (Offset X, Payload Y + Offset Y, Offset Z). Multiplier defaults to 1 — set 8 for the old 8× behavior or any number. Count, Multiplier, Fuse and Offsets accept integers/decimals or expressions using for-loop variables, e.g. <b>i</b>, <b>i*8</b>, <b>10-i</b>. Fuse is ticks before each TNT explodes (20 ticks = 1 second). Cancel X / Cancel Z stop random sideways momentum on that axis.</small>`;
       const reSum=()=>{block.refreshSummary();saveBlocksSoon();const t=$("#bTot");if(t)t.textContent=blkSpawnTotalText(block._cfg);};
       $("#bCount").addEventListener("input",()=>{block._cfg.count=blkExprClean($("#bCount").value);reSum();});
@@ -3882,11 +4025,11 @@ function updateBlkInspector(block,refreshOnly){
       $("#bFuse").addEventListener("input",()=>{block._cfg.fuse=blkExprClean($("#bFuse").value);saveBlocksSoon();});
       for(const [id,key] of [["#bOffX","offsetX"],["#bOffY","offsetY"],["#bOffZ","offsetZ"]])$(id).addEventListener("input",()=>{block._cfg[key]=blkExprCleanFloat($(id).value);reSum();});
     }else if(block.type==="tnt_loop"){
-      const t=clamp(Math.round(+block.getFieldValue("TIMES")||1),1,1000);
+      const t=clamp(Math.round(+block.getFieldValue("TIMES")||1),1,1000000000);
       body.innerHTML=`<div class="row"><b>Repeat</b></div>
-<div class="row">Repeat count <input id="bTimes" type="number" min="1" max="1000" value="${t}"></div>
+<div class="row">Repeat count <input id="bTimes" type="number" min="1" max="1000000000" value="${t}"></div>
 <small>Runs every block inside this loop this many times. Blocks execute from top to bottom, loops inside loops work too.</small>`;
-      $("#bTimes").addEventListener("input",()=>{const v=clamp(Math.round(+$("#bTimes").value||1),1,1000);blkGuard=true;block.setFieldValue(v,"TIMES");blkGuard=false;saveBlocksSoon();});
+      $("#bTimes").addEventListener("input",()=>{const v=clamp(Math.round(+$("#bTimes").value||1),1,1000000000);blkGuard=true;block.setFieldValue(v,"TIMES");blkGuard=false;saveBlocksSoon();});
     }else if(block.type==="tnt_for"){
       const vname=blkIdent(block.getFieldValue("VAR")||"i"),from=String(block.getFieldValue("FROM")),to=String(block.getFieldValue("TO")),step=String(block.getFieldValue("STEP"));
       body.innerHTML=`<div class="row"><b>For loop</b></div>
@@ -3909,7 +4052,7 @@ function updateBlkInspector(block,refreshOnly){
   }
   // values-only refresh for the currently selected block
   if(block.type==="tnt_loop"){
-    const el=$("#bTimes");if(el&&document.activeElement!==el)el.value=clamp(Math.round(+block.getFieldValue("TIMES")||1),1,1000);
+    const el=$("#bTimes");if(el&&document.activeElement!==el)el.value=clamp(Math.round(+block.getFieldValue("TIMES")||1),1,1000000000);
   }else if(block.type==="tnt_spawn"){
     const c=block._cfg||blkCfgDefaults(),el=$("#bCount"),em=$("#bMult"),fz=$("#bFuse");
     if(el&&document.activeElement!==el)el.value=String(c.count);
@@ -3932,24 +4075,29 @@ function clearBlockWorkspace(){
   blkSel=null;updateBlkInspector(null);saveBlocks();blkUpdateTotalTNT();
   $("#blkStatus").innerHTML="<small>Workspace cleared.</small>";
 }
-function blockStateToList(state,cfg){
+function blockStateToPlan(state,cfg){
   const c=cfg||{};
   const env={payloadY:clamp(Math.round(+c.payloadY||0),-64,319),even:!!c.even};
-  const tops=(state&&state.blocks&&state.blocks.blocks)||[];const out=[];
-  const LIMIT=2000000;let order=0,ticks=0,stopped=false;
+  const tops=(state&&state.blocks&&state.blocks.blocks)||[];const events=[];let count=0;
+  const LIMIT=2000000;let order=0,ticks=0,stopped=false,curTick=0;
+  const pushSpawn=(t)=>{
+    let ev=events.length?events[events.length-1]:null;
+    if(!ev||ev.type!=="spawn"||ev.tick!==curTick){ev={tick:curTick,type:"spawn",tnts:[]};events.push(ev);}
+    ev.tnts.push(t);count++;
+  };
   const spawn=(sc,scope)=>{
     sc=sc||{};
     const total=clamp(blkEvalExpr(sc.count===undefined?0:sc.count,scope),0,BLK_MAX_COUNT)*clamp(blkEvalExpr(sc.mult===undefined?1:sc.mult,scope),0,BLK_MAX_COUNT);
     const fuse=clamp(blkEvalExpr(sc.fuse===undefined?80:sc.fuse,scope)||1,1,BLK_MAX_FUSE);
     const ox=blkEvalExprF(sc.offsetX===undefined?0:sc.offsetX,scope),oy=blkEvalExprF(sc.offsetY===undefined?0:sc.offsetY,scope),oz=blkEvalExprF(sc.offsetZ===undefined?0:sc.offsetZ,scope);
     for(let i=0;i<total;i++){
-      if(out.length>=LIMIT){stopped=true;break;}
+      if(count>=LIMIT){stopped=true;break;}
       let th=env.even?i*Math.PI*2/total:Math.random()*Math.PI*2;
       const t=new TNT(order++);
       t.fuse=fuse;t.x=ox;t.y=env.payloadY+oy;t.z=oz;
       if(!sc.cancelX)t.vx+=F32(0.02)*Math.sin(th);
       if(!sc.cancelZ)t.vz+=F32(0.02)*Math.cos(th);
-      out.push(t);
+      pushSpawn(t);
     }
   };
   const runStack=(node,scope)=>{
@@ -3957,26 +4105,33 @@ function blockStateToList(state,cfg){
       if(++ticks>200000){stopped=true;break;}
       if(node.type==="tnt_spawn"){spawn(node.extraState,scope);}
       else if(node.type==="tnt_loop"){
-        const times=clamp(Math.round(+((node.fields||{}).TIMES)||1),1,1000);
+        const times=Math.max(1,Math.round(+((node.fields||{}).TIMES)||1));
         const inner=node.inputs&&node.inputs.DO&&node.inputs.DO.block;
-        for(let i=0;i<times&&!stopped;i++)runStack(inner,scope);
+        if(inner)for(let i=0;i<times&&!stopped;i++){runStack(inner,scope);if(stopped)break;}
       }else if(node.type==="tnt_for"){
-        const f=node.fields||{};
-        const name=blkIdent(f.VAR||"i");
+        const f=node.fields||{},name=blkIdent(f.VAR||"i");
         const from=blkEvalExpr(f.FROM,scope),to=blkEvalExpr(f.TO,scope);
-        const rawStep=String(f.STEP===undefined?"1":f.STEP).trim();
-        const step=rawStep===""?1:blkEvalExpr(rawStep,scope);
+        const rawStep=String(f.STEP===undefined?"1":f.STEP).trim(),step=rawStep===""?1:blkEvalExpr(rawStep,scope);
         const inner=node.inputs&&node.inputs.DO&&node.inputs.DO.block;
         if(step!==0){let it=0;for(let i=from;!stopped&&it<1000000&&(step>0?i<=to:i>=to);i+=step,it++){const child=Object.assign(Object.create(null),scope);child[name]=i;runStack(inner,child);}}
+      }else if(node.type==="tnt_wait"){
+        const f=node.fields||{},raw=f.TICKS===undefined?"1":f.TICKS;
+        curTick+=clamp(Math.round(blkEvalExpr(raw,scope)||0),0,1000000);
+      }else if(node.type==="tnt_freeze"){
+        events.push({tick:curTick,type:"freeze"});
+      }else if(node.type==="tnt_tps"){
+        const f=node.fields||{},raw=f.TPS===undefined?"20":f.TPS;
+        events.push({tick:curTick,type:"tps",value:clamp(Math.round(blkEvalExpr(raw,scope)||20),1,1000)});
       }
       node=(node.next&&node.next.block)||null;
     }
   };
-  for(const top of tops){
-    if(top.type!=="tnt_start")continue;
-    if(stopped)break;
-    runStack(top.inputs&&top.inputs.DO&&top.inputs.DO.block,{});
-  }
+  for(const top of tops){if(top.type!=="tnt_start")continue;if(stopped)break;runStack((top.inputs&&top.inputs.DO&&top.inputs.DO.block)||(top.next&&top.next.block),{});}
+  return {events,count};
+}
+function blockStateToList(state,cfg){
+  const plan=blockStateToPlan(state,cfg);const out=[];
+  for(const ev of plan.events)if(ev.type==="spawn"&&ev.tnts)for(const t of ev.tnts)out.push(t);
   return out;
 }
 function simBlockPresetPayload(p){
@@ -3985,65 +4140,21 @@ function simBlockPresetPayload(p){
   st.payloadY=clamp(Math.round(+bc.payloadY!==undefined?+bc.payloadY:st.payloadY),-64,319);
   st.even=bc.even===undefined?st.even:!!bc.even;
   st.showVel=bc.showVel===undefined?st.showVel:!!bc.showVel;
-  const list=blockStateToList(p.state||p.blocks,bc);
-  st.tntList=list;
-  return {st,list};
+  const plan=blockStateToPlan(p.state||p.blocks,bc);
+  st.tntList=null;
+  return {st,plan,count:plan.count};
 }
 function runBlockProgram(){
   if(!blkWs)initBlocks();
   const starts=blkWs.getTopBlocks(true).filter(b=>b.type==="tnt_start");
   if(!starts.length){$("#blkStatus").innerHTML="<small>Add a “when ▶ clicked” block first.</small>";return;}
   const st={payloadY:clamp(Math.round(+blkRunCfg.payloadY||0),-64,319),floorY:0,even:!!blkRunCfg.even,showVel:!!blkRunCfg.showVel,terrain:null};
-  const list=[];let order=0,ticks=0,stopped=false;const LIMIT=2000000;
-  const spawn=(c,scope)=>{
-    c=c||blkCfgDefaults();
-    const total=clamp(blkEvalExpr(c.count===undefined?0:c.count,scope),0,BLK_MAX_COUNT)*clamp(blkEvalExpr(c.mult===undefined?1:c.mult,scope),0,BLK_MAX_COUNT);
-    const fuse=clamp(blkEvalExpr(c.fuse===undefined?80:c.fuse,scope)||1,1,BLK_MAX_FUSE);
-    const ox=blkEvalExprF(c.offsetX===undefined?0:c.offsetX,scope),oy=blkEvalExprF(c.offsetY===undefined?0:c.offsetY,scope),oz=blkEvalExprF(c.offsetZ===undefined?0:c.offsetZ,scope);
-    for(let i=0;i<total;i++){
-      if(list.length>=LIMIT){stopped=true;break;}
-      let th=st.even?i*Math.PI*2/total:Math.random()*Math.PI*2;
-      const t=new TNT(order++);
-      t.fuse=fuse;t.x=ox;t.y=st.payloadY+oy;t.z=oz;
-      if(!c.cancelX)t.vx+=F32(0.02)*Math.sin(th);
-      if(!c.cancelZ)t.vz+=F32(0.02)*Math.cos(th);
-      list.push(t);
-    }
-  };
-  const runStack=(first,scope)=>{
-    for(let b=first;b&&!stopped;b=b.getNextBlock()){
-      if(++ticks>200000){stopped=true;break;}
-      if(b.type==="tnt_spawn"){spawn(b._cfg||blkCfgDefaults(),scope);}
-      else if(b.type==="tnt_loop"){
-        const times=clamp(Math.round(+b.getFieldValue("TIMES")||1),1,1000);
-        const inner=b.getInputTargetBlock("DO");
-        for(let i=0;i<times&&!stopped;i++)runStack(inner,scope);
-      }else if(b.type==="tnt_for"){
-        const name=blkIdent(b.getFieldValue("VAR")||"i");
-        const from=blkEvalExpr(b.getFieldValue("FROM"),scope),to=blkEvalExpr(b.getFieldValue("TO"),scope);
-        const rawStep=String(b.getFieldValue("STEP")||"").trim();
-        const step=rawStep===""?1:blkEvalExpr(rawStep,scope);
-        const inner=b.getInputTargetBlock("DO");
-        if(step!==0){
-          let it=0;
-          for(let i=from;!stopped&&it<1000000&&(step>0?i<=to:i>=to);i+=step,it++){
-            const child=Object.assign(Object.create(null),scope);child[name]=i;
-            runStack(inner,child);
-          }
-        }
-      }
-    }
-  };
-  try{
-    for(const sBlock of starts){
-      if(stopped)break;
-      runStack(sBlock.getInputTargetBlock("DO"),{});
-    }
-  }catch(err){$("#blkStatus").innerHTML=`<small>Error: ${esc(err.message)}</small>`;return;}
-  if(!list.length){$("#blkStatus").innerHTML="<small>The program didn’t spawn any TNT (count is 0 or the loops are empty).</small>";return;}
-  $("#blkStatus").innerHTML=`<small>Running ${list.length} TNT from ${starts.length} start block${starts.length===1?"":"s"}${stopped?" (stopped at 2,000,000 cap)":""}…</small>`;
-  const runCfg={payloadY:st.payloadY,even:st.even};
-  startPreview(st,list,()=>{try{const state=Blockly.serialization.workspaces.save(blkWs);return {st:{...st},tntList:blockStateToList(state,runCfg)};}catch(e){return {st:{...st},tntList:[]};}});
+  let plan;
+  try{const state=Blockly.serialization.workspaces.save(blkWs);plan=blockStateToPlan(state,{payloadY:st.payloadY,even:st.even});}
+  catch(err){$("#blkStatus").innerHTML=`<small>Error: ${esc(err.message)}</small>`;return;}
+  if(!plan.count){$("#blkStatus").innerHTML="<small>The program didn’t spawn any TNT (count is 0 or the loops are empty).</small>";return;}
+  $("#blkStatus").innerHTML=`<small>Running ${plan.count.toLocaleString()} TNT from ${starts.length} start block${starts.length===1?"":"s"}${plan.events.some(e=>e.type!=="spawn")?" (with timing events)":""}…</small>`;
+  startPreview(st,null,()=>{try{const state=Blockly.serialization.workspaces.save(blkWs);return {st:{...st},plan:blockStateToPlan(state,{payloadY:st.payloadY,even:st.even})};}catch(e){return {st:{...st},plan:{events:[],count:0}};}},plan);
 }
 
 // ================= Fire Control =================
@@ -4075,7 +4186,7 @@ const blkLoopNode=(times,first,next)=>{const b={type:"tnt_loop",fields:{TIMES:ti
 function blkMushroomState(){
   // mirrors the built-in Nuclear Explosion payload: 20x(charge1+charge2) + 32x(charge3+charge4) + charge5 = 10100 TNT
   const loopA=blkLoopNode(20,blkSpawnNode(192,79,false,false,blkSpawnNode(1,1,true,true)),blkLoopNode(32,blkSpawnNode(192,79,false,false,blkSpawnNode(2,65,true,true)),blkSpawnNode(32,64,true,true)));
-  return {blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,inputs:{DO:{block:loopA}}}]}};
+  return {blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,next:{block:loopA}}]}};
 }
 const BLK_BUILTIN_PRESETS=[
   {name:"basic nuke",builtin:true,state:{"blocks":{"languageVersion":0,"blocks":[{"type":"tnt_start","id":"2z[2riSaki/p%@(VF)tL","x":24,"y":24,"inputs":{"DO":{"block":{"type":"tnt_loop","id":"B?tEI[in,o#`c}~W#*TA","fields":{"TIMES":16},"inputs":{"DO":{"block":{"type":"tnt_spawn","id":"Vk=QNvD~:(b5*t.^hV+n","extraState":{"count":10,"mult":10,"fuse":80,"cancelX":false,"cancelZ":false},"next":{"block":{"type":"tnt_spawn","id":"4NuIqBx%d0Ul$w}+%FXG","extraState":{"count":1,"mult":1,"fuse":60,"cancelX":true,"cancelZ":true}}}}}},"next":{"block":{"type":"tnt_spawn","id":"Fc}Hbm)D$TG*MirS=x-k","extraState":{"count":10,"mult":1,"fuse":59,"cancelX":true,"cancelZ":true}}}}}}}]}},cfg:{payloadY:255,even:false,showVel:true}},
@@ -4090,7 +4201,7 @@ const BLK_BUILTIN_PRESETS=[
 if(typeof refreshAll==="function")refreshAll();
 function blkLoadState(state,cfg,tag){
   if(!blkWs)initBlocks();
-  const snap=JSON.parse(JSON.stringify(state));
+  const snap=normalizeBlockState(JSON.parse(JSON.stringify(state)));
   blkGuard=true;
   try{Blockly.serialization.workspaces.load(snap,blkWs)}catch(e){console.warn("bad block preset",e);Blockly.serialization.workspaces.load(JSON.parse(JSON.stringify(BLK_DEFAULT)),blkWs)}
   blkGuard=false;
@@ -4113,7 +4224,7 @@ function blkAddPreset(p){
     blkGuard=true;
     for(const top of tops){
       const clone=JSON.parse(JSON.stringify(top));
-      strip(clone);
+      strip(clone);normalizeStartNode(clone);
       const nb=Blockly.serialization.blocks.append(clone,blkWs);
       if(!nb)continue;
       const hw=nb.getHeightWidth?nb.getHeightWidth():{height:80};
@@ -4153,7 +4264,7 @@ function payloadPresetToBlockState(p){
     if(prev)prev.next={block:node};else first=node;prev=node;
   }
   if(!first)first=blkSpawnNode(1,80,false,false);
-  return {blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,inputs:{DO:{block:first}}}]}};
+  return {blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,next:{block:first}}]}};
 }
 function blkOpenPresetFromList(p){
   document.querySelectorAll("dialog[open]").forEach(d=>d.close());
@@ -4235,7 +4346,7 @@ function blkFromXML(text){
     prev=node;
   }
   if(!first)throw new Error("payload has no TNT to convert");
-  const state={blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,inputs:{DO:{block:first}}}]}};
+  const state={blocks:{languageVersion:0,blocks:[{type:"tnt_start",x:24,y:24,next:{block:first}}]}};
   let buildTime=0;try{buildTime=Math.max(0,+r.getAttribute("buildTime")||0)}catch(e){}
   return {name,blocks:state,cfg:{payloadY:255,even:false,showVel:true},converted:chs.length,buildTime};
 }
@@ -4360,6 +4471,7 @@ function blkDownloadLitematic(name,state,cfg){
   return fname;
 }
 function blkExportOne(name,state,cfg){
+  state=normalizeBlockState(JSON.parse(JSON.stringify(state)));
   const fmt=$("#blkPreFmt").value,c=blkExportCfg(cfg);
   if(fmt==="litematic"){return blkDownloadLitematic(name,state,c);}
   if(fmt==="json"){saveBlob(new Blob([JSON.stringify({format:"tntsim-blocks",version:1,name,cfg:c,blocks:state},null,2)],{type:"application/json"}),safeName(name)+".json");return safeName(name)+".json";}
@@ -4376,7 +4488,7 @@ function blkExportCurrent(){
 }
 async function blkExportAll(){
   const fmt=$("#blkPreFmt").value;
-  const list=[...blkPresets.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.blocks})),...BLK_BUILTIN_PRESETS.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.state}))];
+  const list=[...blkPresets.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.blocks})),...BLK_BUILTIN_PRESETS.map(p=>({name:p.name,cfg:p.cfg||{},blocks:p.state}))].map(p=>({...p,blocks:normalizeBlockState(JSON.parse(JSON.stringify(p.blocks)))}));
   const payloadList=(typeof store!=="undefined"&&Array.isArray(store))?store:[];
   if(fmt==="litematic"){
     const used=new Set(),files=[];let skipped=0,total=0;
@@ -4465,6 +4577,15 @@ $("#blkPreClose").onclick=()=>$("#dBlkPre").close();
 $("#blkPreName").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();blkSaveCurrentPreset();}});
 ["mousedown","pointerdown","touchstart"].forEach(t=>$("#inspector").addEventListener(t,e=>e.stopPropagation(),true));
 $("#blkHidePalette").onclick=()=>{const w=$("#blkWrap");const hid=w.classList.toggle("no-palette");$("#blkHidePalette").textContent=hid?"Show Palette":"Hide Palette";if(blkWs)requestAnimationFrame(()=>Blockly.svgResize(blkWs));};
+(function(){
+  let saved=null;try{saved=localStorage.getItem("tntsim.theme")}catch(e){}
+  if(saved==="light"||saved==="dark")document.documentElement.setAttribute("data-theme",saved);
+  const btn=$("#themeToggle");
+  const isDark=()=>{const cur=document.documentElement.getAttribute("data-theme");return cur?cur==="dark":matchMedia("(prefers-color-scheme:dark)").matches;};
+  const upd=()=>{if(btn)btn.textContent=isDark()?"Theme: Dark":"Theme: Light";};
+  if(btn)btn.onclick=()=>{const nt=isDark()?"light":"dark";document.documentElement.setAttribute("data-theme",nt);try{localStorage.setItem("tntsim.theme",nt)}catch(e){}upd();if(typeof updateGridTheme==="function")updateGridTheme();};
+  upd();
+})();
 $("#blkHidePanel").onclick=()=>{const w=$("#blkWrap");const hid=w.classList.toggle("no-panel");$("#blkHidePanel").textContent=hid?"Show Panel":"Hide Panel";if(blkWs)requestAnimationFrame(()=>Blockly.svgResize(blkWs));};
 $("#blkRun").onclick=()=>{if(!blkWs)initBlocks();runBlockProgram()};
 $("#blkReset").onclick=clearBlockWorkspace;
