@@ -140,9 +140,13 @@ canvas{max-width:100%;touch-action:none;border-radius:8px;border:1px solid var(-
     <div id="pvSetPanel" class="hide"><b>Preview settings</b>
       <div class="row">Grid cell size (blocks) <input id="setCell" type="number" min="1" max="10000" step="1" value="100"></div>
       <div class="row">Grid size (blocks) <input id="setExtent" type="number" min="0" max="100000" step="1" value="0"> <small>(0 = infinite)</small></div>
+      <div class="row"><label><input id="setGroundTex" type="checkbox" checked> Textured flat ground</label></div>
+      <div class="row"><label><input id="setMojang" type="checkbox" checked> Minecraft textures (downloaded from Mojang)</label> <small id="mojangStatus"></small></div>
+      <div class="row"><label><input id="setFx" type="checkbox" checked> Explosion particles</label></div>
+      <div class="row"><label><input id="setFxLimit" type="checkbox" checked> Limit particles to</label> <input id="setFxMax" type="number" min="100" step="500" value="4000"></div>
+      <div class="row">Grass height (Y) <input id="setGrassY" type="number" min="-63" max="319" step="1" value="0"> <button id="setGrassApply" type="button">Apply &amp; Restart</button></div>
       <div class="row"><label><input id="setRings" type="checkbox" checked> Show orange explosion circles</label></div>
       <div class="row"><label><input id="setVel" type="checkbox" checked> Show green velocity lines</label></div>
-      <small>Grid cell size is the spacing between grid lines. Grid size 0 = infinite grid that follows the camera.</small>
     </div>
   </div>
   <div id="pvConsole" class="hide"><b>Explosion Log</b><div id="conStats"></div><div id="conLog"></div></div>
@@ -2737,6 +2741,44 @@ return Blockly.Msg;
 
 </script>
 <script>
+// Fetches only the parts of Mojang's latest client.jar needed for the named textures.
+// Falls back to the whole jar if partial (range) requests don't work.
+async function loadMojangTextures(names){
+  const get=async(u,o)=>{const r=await fetch(u,o);if(!r.ok)throw new Error("HTTP "+r.status);return r;};
+  const man=await(await get("https://piston-meta.mojang.com/mc/game/version_manifest_v2.json")).json();
+  const ver=await(await get(man.versions.find(v=>v.id===man.latest.release).url)).json();
+  const {url,size:total}=ver.downloads.client;
+  let whole=null;
+  const read=async(from,to)=>{
+    if(!whole){
+      try{
+        const r=await get(url,{headers:{Range:"bytes="+from+"-"+(to-1)}});
+        const b=await r.arrayBuffer();
+        if(r.status!==206){whole=b;}else if(b.byteLength===to-from){return b;}else throw new Error("short read");
+      }catch(e){whole=await(await get(url)).arrayBuffer();}
+    }
+    return whole.slice(from,to);
+  };
+  const tail=new DataView(await read(Math.max(0,total-65557),total));
+  let e=tail.byteLength-22;while(e>=0&&tail.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw new Error("bad jar");
+  const count=tail.getUint16(e+10,true),cdSize=tail.getUint32(e+12,true),cdAt=tail.getUint32(e+16,true);
+  const cd=await read(cdAt,cdAt+cdSize),dv=new DataView(cd),td=new TextDecoder(),out={};
+  for(let i=0,p=0;i<count;i++){
+    const method=dv.getUint16(p+10,true),size=dv.getUint32(p+20,true),nl=dv.getUint16(p+28,true),local=dv.getUint32(p+42,true);
+    const path=td.decode(new Uint8Array(cd,p+46,nl)),m=path.match(/^assets\/minecraft\/textures\/(?:block|particle)\/(\w+)\.png$/);
+    if(m&&names.includes(m[1])){
+      const part=await read(local,Math.min(total,local+30+nl+1024+size)),h=new DataView(part);
+      let blob=new Blob([new Uint8Array(part,30+h.getUint16(26,true)+h.getUint16(28,true),size)]);
+      if(method===8)blob=await new Response(blob.stream().pipeThrough(new DecompressionStream("deflate-raw"))).blob();
+      out[m[1]]=new Blob([blob],{type:"image/png"});
+    }
+    p+=46+nl+dv.getUint16(p+30,true)+dv.getUint16(p+32,true);
+  }
+  if(names.some(n=>!out[n]))throw new Error("texture missing");
+  return out;
+}
+
 "use strict";
 // ================= LibTNT =================
 const F32=Math.fround, CENTER_OFFSET=F32(0.98)*0.0625, SIZE=16, RANGE=SIZE*127;
@@ -2759,11 +2801,23 @@ class Terrain{ // top surface height of each block column; same seed + settings 
       v=this.base+Math.round((n/t-0.5)*this.amp*1.6);this.cache.set(k,v)}return v}
   maxH(x,z){const x0=Math.floor(x-.49),x1=Math.floor(x+.49),z0=Math.floor(z-.49),z1=Math.floor(z+.49);let m=this.h(x0,z0); // TNT is 0.98 wide: highest column under it
     if(x1!==x0)m=Math.max(m,this.h(x1,z0));if(z1!==z0){m=Math.max(m,this.h(x0,z1));if(x1!==x0)m=Math.max(m,this.h(x1,z1))}return m}
+  carve(cx,cy,cz,r=4){const x0=Math.floor(cx-r),x1=Math.ceil(cx+r),z0=Math.floor(cz-r),z1=Math.ceil(cz+r),r2=r*r;let d=0;
+    for(let bx=x0;bx<=x1;bx++){const dx=(bx+0.5)-cx;for(let bz=z0;bz<=z1;bz++){const dz=(bz+0.5)-cz,d2=dx*dx+dz*dz;if(d2>r2)continue;
+      const ny=Math.max(-63,Math.floor(cy-Math.sqrt(r2-d2))),cur=this.h(bx,bz);if(ny<cur){d+=cur-ny;const k=(bx+40000)*80001+(bz+40000);this.cache.set(k,ny)}}}
+    return d}
 }
 class TNT{constructor(order){this.order=order;this.x=this.y=this.z=0;this.vx=this.vy=this.vz=0;this.fuse=80;this.loaded=false;this.removed=false;this.b=[0,0,0];}}
 class Simulator{
-  constructor(payloadY,list,floorY=0,terrain=null){this.payloadY=payloadY;this.floor=floorY;this.terrain=terrain;this.tnt=list;this.explosions=[];this.groups=new Map();
+  constructor(payloadY,list,floorY=0,terrain=null){this.payloadY=payloadY;this.floor=floorY;this.terrain=terrain;this.tnt=list;this.explosions=[];this.craters=new Map();this.craterVer=0;this.blocksDestroyed=0;this.groups=new Map();
     for(const t of list){t.b=bucketOf(t.x,t.y,t.z);const k=key(t.b);if(!this.groups.has(k))this.groups.set(k,new Set());this.groups.get(k).add(t);}}
+  flatH(bx,bz){if(typeof pvSettings!=="undefined"&&pvSettings.groundTex===false)return this.floor;const v=this.craters.get(bx+","+bz);return v===undefined?this.floor:v}
+  groundH(x,z){if(this.terrain)return this.terrain.maxH(x,z);
+    if(!this.craters.size)return this.floor;
+    const x0=Math.floor(x-.49),x1=Math.floor(x+.49),z0=Math.floor(z-.49),z1=Math.floor(z+.49);let m=this.flatH(x0,z0);
+    if(x1!==x0)m=Math.max(m,this.flatH(x1,z0));if(z1!==z0){m=Math.max(m,this.flatH(x0,z1));if(x1!==x0)m=Math.max(m,this.flatH(x1,z1))}return m}
+  carveFlat(cx,cy,cz,r=4){if(typeof pvSettings!=="undefined"&&pvSettings.groundTex===false)return;const x0=Math.floor(cx-r),x1=Math.ceil(cx+r),z0=Math.floor(cz-r),z1=Math.ceil(cz+r),r2=r*r;
+    for(let bx=x0;bx<=x1;bx++){const dx=(bx+0.5)-cx;for(let bz=z0;bz<=z1;bz++){const dz=(bz+0.5)-cz,d2=dx*dx+dz*dz;if(d2>r2)continue;
+      const ny=Math.max(-63,Math.floor(cy-Math.sqrt(r2-d2))),cur=this.flatH(bx,bz);if(ny<cur){this.craters.set(bx+","+bz,ny);this.blocksDestroyed+=cur-ny;this.craterVer++;}}}}
   tick(first=false){for(const t of this.tnt)this.tickTNT(t,first);
     this.tnt=this.tnt.filter(t=>{if(t.removed){const g=this.groups.get(key(t.b));if(g)g.delete(t);return false}return true});}
   injectBatch(list){
@@ -2779,23 +2833,25 @@ class Simulator{
     for(const t of list){if(!t.removed){if(Math.abs(t.vx)>10)t.vx=0;if(Math.abs(t.vy)>10)t.vy=0;if(Math.abs(t.vz)>10)t.vz=0;}}
   }
   tickTNT(t,first){
-    t.loaded=true;t.vy-=0.04;const T=this.terrain;
-    if(!T){t.x+=t.vx;t.y+=t.vy;t.z+=t.vz}
+    t.loaded=true;t.vy-=0.04;const T=this.terrain,useC=!!T||this.craters.size>0;
+    if(!useC){t.x+=t.vx;t.y+=t.vy;t.z+=t.vz}
     else{ // Minecraft order: Y, then X, then Z; a column taller than the TNT's feet blocks horizontal movement
-      t.y+=t.vy;const g0=T.maxH(t.x,t.z);if(t.y<g0){t.y=g0;if(t.vy<0)t.vy=0}
-      const nx=t.x+t.vx;if(T.maxH(nx,t.z)>t.y+1e-7)t.vx=0;else t.x=nx;
-      const nz=t.z+t.vz;if(T.maxH(t.x,nz)>t.y+1e-7)t.vz=0;else t.z=nz}
+      t.y+=t.vy;const g0=this.groundH(t.x,t.z);if(t.y<g0){t.y=g0;if(t.vy<0)t.vy=0}
+      const nx=t.x+t.vx;if(this.groundH(nx,t.z)>t.y+1e-7)t.vx=0;else t.x=nx;
+      const nz=t.z+t.vz;if(this.groundH(t.x,nz)>t.y+1e-7)t.vz=0;else t.z=nz}
     const nb=bucketOf(t.x,t.y,t.z);
     if(nb[0]!==t.b[0]||nb[1]!==t.b[1]||nb[2]!==t.b[2]){
       const og=this.groups.get(key(t.b));if(og&&og.delete(t)&&!t.removed){const k=key(nb);if(!this.groups.has(k))this.groups.set(k,new Set());this.groups.get(k).add(t);}
       t.b=nb;}
     if(first)t.vx=t.vy=t.vz=0;
     t.vx*=0.98;t.vy*=0.98;t.vz*=0.98;
-    const gr=T?T.maxH(t.x,t.z):this.floor;if(t.y<=gr){t.y=gr;t.vx*=0.7;t.vz*=0.7;t.vy=0;}
+    const gr=useC?this.groundH(t.x,t.z):this.floor;if(t.y<=gr){t.y=gr;t.vx*=0.7;t.vz*=0.7;t.vy=0;}
     if(--t.fuse<=0){t.removed=true;this.explode(t);}
   }
   explode(t){
     const c={x:t.x,y:t.y+CENTER_OFFSET,z:t.z};this.explosions.push(c); // logged at any height (original only logged y<10)
+    if(this.terrain)this.blocksDestroyed+=this.terrain.carve(c.x,c.y,c.z,4);
+    else this.carveFlat(c.x,c.y,c.z,4);
     for(let i=0;i<27;i++){
       const o=[(i%3)-1,(Math.trunc(i/3)%3)-1,Math.trunc(i/9)-1];
       const bb=[0,1,2].map(j=>clamp(t.b[j]+o[j],-128,127));
@@ -2999,15 +3055,15 @@ const cv=$("#cv"),g=cv.getContext("2d");let pvOn=false,sim,pst,cam,yaw,pitch,run
 let simTick=0,simTotalTNT=0,pvTps=20,previewProvider=null;
 let msptHist=[],conAllDoneTick=-1,pvAnaOn=false,pvConsoleOn=false,conLogLines=[],conDirty=false,prevExplCount=0,planState=null,lagWarnTps=null,lastLagWarnTick=-999;
 const HIST_MAX=400;
-const pvSettings={gridCell:100,gridExtent:0,rings:true,interp:true,tps:20};
+const pvSettings={gridCell:100,gridExtent:0,rings:true,interp:true,tps:20,groundTex:true,grassHeight:null};
 try{const _ps=JSON.parse(localStorage.getItem("tntsim.pvsettings")||"null");if(_ps&&typeof _ps==="object")Object.assign(pvSettings,_ps);}catch(e){}
 const savePvSettings=()=>{try{localStorage.setItem("tntsim.pvsettings",JSON.stringify(pvSettings))}catch(e){}};
 function syncCanvasSize(){const st=$("#stage");const w=Math.max(1,Math.round(st.clientWidth)),h=Math.max(1,Math.round(st.clientHeight));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;glc.width=w;glc.height=h;}return {w,h};}
 function updateTickUI(){const t=$("#pvTick");if(t)t.textContent="Tick: "+simTick;}
 function updateConsoleStats(){
   const cs=$("#conStats");if(!cs)return;
-  const exploded=sim?sim.explosions.length:0,rem=sim?sim.tnt.length:0;
-  cs.innerHTML=`Tick: <b>${simTick}</b> · Exploded: <b>${exploded}</b> / ${simTotalTNT} · Remaining: <b>${rem}</b> · MSPT: ${lastMSPT.toFixed(2)}ms`;
+  const exploded=sim?sim.explosions.length:0,rem=sim?sim.tnt.length:0,destroyed=sim?sim.blocksDestroyed:0;
+  cs.innerHTML=`Tick: <b>${simTick}</b> · Exploded: <b>${exploded}</b> / ${simTotalTNT} · Remaining: <b>${rem}</b> · Blocks destroyed: <b>${destroyed}</b> · MSPT: ${lastMSPT.toFixed(2)}ms`;
 }
 function updateConsoleLog(){
   if(!pvConsoleOn||!conDirty)return;
@@ -3067,6 +3123,8 @@ function syncPvUi(){
   updateTickUI();
   const cell=$("#setCell");if(cell&&document.activeElement!==cell)cell.value=pvSettings.gridCell;
   const ext=$("#setExtent");if(ext&&document.activeElement!==ext)ext.value=pvSettings.gridExtent;
+  const sgt=$("#setGroundTex");if(sgt)sgt.checked=pvSettings.groundTex!==false;
+  const sgy=$("#setGrassY");if(sgy&&document.activeElement!==sgy)sgy.value=(pvSettings.grassHeight!==null&&pvSettings.grassHeight!==undefined)?pvSettings.grassHeight:(pst?pst.floorY:0);
   const sr=$("#setRings");if(sr)sr.checked=!!pvSettings.rings;
   const vel=$("#pvVel");if(vel){const on=pst?!!pst.showVel:true;vel.textContent="Velocity: "+(on?"On":"Off");vel.classList.toggle("on",on);}
   const itp=$("#pvInterp");if(itp){const on=pvSettings.interp!==false;itp.textContent="Interp: "+(on?"On":"Off");itp.classList.toggle("on",on);}
@@ -3080,7 +3138,12 @@ function resetSimState(){
   let r=null;
   try{r=previewProvider?previewProvider():null;}catch(err){console.warn("restart failed",err);}
   if(!r||!r.st)r={st:pst,tntList:(pst&&pst.tntList)||null,plan:null};
-  pst=r.st;planState=null;
+  if(pvSettings.grassHeight!==null&&pvSettings.grassHeight!==undefined){
+    const gh=clamp(Math.round(+pvSettings.grassHeight),-63,319);
+    r.st={...r.st,floorY:gh};
+    const fyEl=$("#fy");if(fyEl)fyEl.value=gh;
+  }
+  pst=r.st;planState=null;if(pvSettings.showVel!==undefined)pst.showVel=pvSettings.showVel;
   if(r.plan){sim=makePlanSim(r.st,r.plan);planState={plan:r.plan,ptr:0};simTotalTNT=planTotalTNT(r.plan);}
   else{sim=createSim(r.tntList?{...r.st,tntList:r.tntList}:r.st);simTotalTNT=sim.tnt.length+sim.explosions.length;}
   const wasRunning=running;
@@ -3098,7 +3161,7 @@ function resetSimState(){
 function startPreview(st,tntList=null,provider=null,plan=null){
   document.activeElement.blur();
   previewProvider=provider;
-  pst=st;planState=null;
+  pst=st;planState=null;if(pvSettings.showVel!==undefined)pst.showVel=pvSettings.showVel;
   if(plan){sim=makePlanSim(st,plan);planState={plan,ptr:0};simTotalTNT=planTotalTNT(plan);}
   else{sim=createSim(tntList?{...st,tntList}:st);simTotalTNT=sim.tnt.length+sim.explosions.length;}
   cam={x:25,y:pst.payloadY+20,z:25};pitch=Math.PI/4;yaw=5*Math.PI/4;pvSpeed=1;
@@ -3149,15 +3212,20 @@ $("#pvRestart").onclick=()=>resetSimState();
 $("#pvStep").onclick=()=>stepTick();
 $("#pvTps").addEventListener("input",()=>{pvSettings.tps=clamp(Math.round(+$("#pvTps").value||20),1,1000);pvTps=pvSettings.tps;savePvSettings();});
 $("#pvRings").onclick=()=>{pvSettings.rings=!pvSettings.rings;savePvSettings();syncPvUi();};
-$("#pvVel").onclick=()=>{if(pst)pst.showVel=!pst.showVel;syncPvUi();};
+$("#vel").addEventListener("change",()=>{pvSettings.showVel=$("#vel").checked;savePvSettings();});
+if(pvSettings.showVel!==undefined)$("#vel").checked=pvSettings.showVel;
+$("#pvVel").onclick=()=>{if(pst){pst.showVel=!pst.showVel;pvSettings.showVel=pst.showVel;savePvSettings();}syncPvUi();};
 $("#pvInterp").onclick=()=>{pvSettings.interp=(pvSettings.interp===false);savePvSettings();syncPvUi();};
 $("#pvAna").onclick=()=>{pvAnaOn=!pvAnaOn;$("#pvAnaPanel").classList.toggle("hide",!pvAnaOn);$("#pvAna").classList.toggle("on",pvAnaOn);};
 $("#pvLog").onclick=()=>{pvConsoleOn=!pvConsoleOn;$("#pvConsole").classList.toggle("hide",!pvConsoleOn);$("#pvLog").classList.toggle("on",pvConsoleOn);};
 $("#pvSettings").onclick=()=>{const hid=$("#pvSetPanel").classList.toggle("hide");$("#pvSettings").classList.toggle("on",!hid);if(!hid)syncPvUi();};
 $("#setCell").addEventListener("input",()=>{pvSettings.gridCell=clamp(Math.round(+$("#setCell").value||100),1,10000);savePvSettings();});
 $("#setExtent").addEventListener("input",()=>{pvSettings.gridExtent=clamp(Math.round(+$("#setExtent").value||0),0,100000);savePvSettings();});
+$("#setGroundTex").addEventListener("change",()=>{pvSettings.groundTex=$("#setGroundTex").checked;savePvSettings();});
+$("#setGrassY").addEventListener("input",()=>{pvSettings.grassHeight=clamp(Math.round(+$("#setGrassY").value||0),-63,319);savePvSettings();});
+$("#setGrassApply").addEventListener("click",()=>{pvSettings.grassHeight=clamp(Math.round(+$("#setGrassY").value||0),-63,319);savePvSettings();resetSimState();});
 $("#setRings").addEventListener("change",()=>{pvSettings.rings=$("#setRings").checked;savePvSettings();syncPvUi();});
-$("#setVel").addEventListener("change",()=>{if(pst)pst.showVel=$("#setVel").checked;syncPvUi();});
+$("#setVel").addEventListener("change",()=>{if(pst)pst.showVel=$("#setVel").checked;pvSettings.showVel=$("#setVel").checked;savePvSettings();syncPvUi();});
 cv.addEventListener("contextmenu",e=>e.preventDefault());
 cv.addEventListener("pointerdown",e=>{if(!pvOn||e.button!==2)return;e.preventDefault();looking=true;pvMx=e.clientX;pvMy=e.clientY;try{cv.setPointerCapture(e.pointerId)}catch(_){};$("#pv").classList.add("look");});
 cv.addEventListener("pointermove",e=>{if(!looking)return;const dx=e.clientX-pvMx,dy=e.clientY-pvMy;pvMx=e.clientX;pvMy=e.clientY;applyLook(dx,dy);});
@@ -3298,7 +3366,7 @@ function cube(p,rgb,dist){
 // ================= WebGL preview renderer (GPU) =================
 const glc=$("#gl");let glr=null,renderGL=null;
 try{
-  const gl=glc.getContext("webgl2",{antialias:true,alpha:false,powerPreference:"high-performance"});
+  const gl=glc.getContext("webgl2",{antialias:true,alpha:false,stencil:true,powerPreference:"high-performance"});
   if(gl){
     const mkProg=(vs,fs)=>{const p=gl.createProgram();for(const[t,src]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));return p};
     const IFS="#version 300 es\nprecision highp float;in vec3 vCol;out vec4 outC;void main(){outC=vec4(vCol,1.0);}";
@@ -3350,6 +3418,122 @@ void main(){
     gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,3,gl.FLOAT,false,24,0);gl.vertexAttribDivisor(2,1);
     gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,24,12);gl.vertexAttribDivisor(3,1);
     const mkFlat=()=>{const vbo=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,24,12);gl.bindVertexArray(null);return{vbo,vao}},lineG=mkFlat(),triG=mkFlat(),scG=mkFlat();
+    const texProg=mkProg(`#version 300 es
+layout(location=0) in vec3 aPos;layout(location=1) in vec2 aUV;layout(location=2) in float aShade;
+uniform mat4 uVP;out vec2 vUV;out float vShade;
+void main(){vUV=aUV;vShade=aShade;gl_Position=uVP*vec4(aPos,1.0);}`,`#version 300 es
+precision highp float;in vec2 vUV;in float vShade;uniform sampler2D uTex;out vec4 outC;
+void main(){outC=vec4(texture(uTex,vUV).rgb*vShade,1.0);}`);
+    const uVPt=gl.getUniformLocation(texProg,"uVP"),uTexLoc=gl.getUniformLocation(texProg,"uTex");
+    const texVbo=gl.createBuffer(),texVao=gl.createVertexArray();
+    gl.bindVertexArray(texVao);gl.bindBuffer(gl.ARRAY_BUFFER,texVbo);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12);
+    gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20);
+    gl.bindVertexArray(null);
+    const mkBlockTex=fn=>{
+      const S=16,data=new Uint8Array(S*S*4);
+      for(let y=0;y<S;y++)for(let x=0;x<S;x++){const c=fn(x,y),i=(y*S+x)*4;data[i]=c[0];data[i+1]=c[1];data[i+2]=c[2];data[i+3]=255;}
+      const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,S,S,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);
+      gl.generateMipmap(gl.TEXTURE_2D);return t;
+    };
+    const pxH=(x,y,s)=>{let h=Math.imul(x+s*17,374761393)+Math.imul(y+s*31,668265263);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+    const texGrass=mkBlockTex((x,y)=>{const n=pxH(x,y,1),g=138+Math.round(n*44);return[clamp(72+Math.round(n*26),0,255),clamp(g,0,255),clamp(42+Math.round(n*22),0,255)]});
+    const texDirt=(x,y)=>{const n=pxH(x,y,2);return[clamp(112+Math.round(n*34),0,255),clamp(78+Math.round(n*24),0,255),clamp(48+Math.round(n*18),0,255)]};
+    const texGrassSide=mkBlockTex((x,y)=>{const edge=2+Math.round(pxH(x,0,3)*2);if(y>=16-edge){const n=pxH(x,y,4);return[clamp(72+Math.round(n*24),0,255),clamp(138+Math.round(n*40),0,255),clamp(42+Math.round(n*20),0,255)]}return texDirt(x,y)});
+    const texStone=mkBlockTex((x,y)=>{const n=pxH(x,y,5),b=116+Math.round((n-0.5)*34);return[clamp(b,0,255),clamp(b,0,255),clamp(b+4,0,255)]});
+    const texBedrock=mkBlockTex((x,y)=>{const n=pxH(x,y,6),v=n<0.22?32:(n<0.55?62:(n<0.82?92:120));return[v,v,v]});
+    // Explosion particles (visual only). Timing and sizes approximate Java Edition's explosion emitter.
+    const fxProg=mkProg(`#version 300 es
+layout(location=0) in vec2 aQ;layout(location=1) in vec4 aP;layout(location=2) in vec2 aF;
+uniform mat4 uVP;uniform vec3 uR,uU;out vec2 vUV;out float vG;
+void main(){vec3 p=aP.xyz+(uR*aQ.x+uU*aQ.y)*aP.w;vUV=vec2((aF.x+aQ.x*.5+.5)/16.0,.5-aQ.y*.5);vG=aF.y;gl_Position=uVP*vec4(p,1.0);}`,`#version 300 es
+precision highp float;in vec2 vUV;in float vG;uniform sampler2D uTex;out vec4 outC;
+void main(){vec4 c=texture(uTex,vUV);if(c.a<0.1)discard;outC=vec4(c.rgb*vG,1.0);}`);
+    const fxVP=gl.getUniformLocation(fxProg,"uVP"),fxR=gl.getUniformLocation(fxProg,"uR"),fxU=gl.getUniformLocation(fxProg,"uU");
+    const fxVao=gl.createVertexArray(),fxQuad=gl.createBuffer(),fxInst=gl.createBuffer();gl.bindVertexArray(fxVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER,fxQuad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]),gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,fxInst);
+    gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,4,gl.FLOAT,false,24,0);gl.vertexAttribDivisor(1,1);
+    gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,2,gl.FLOAT,false,24,16);gl.vertexAttribDivisor(2,1);
+    gl.bindVertexArray(null);
+    // Built-in sprite strip, used when Minecraft textures are off or unavailable
+    const fxBuiltIn=document.createElement("canvas");fxBuiltIn.width=512;fxBuiltIn.height=32;
+    {const x=fxBuiltIn.getContext("2d");for(let f=0;f<16;f++)for(let py=0;py<32;py+=2)for(let px=0;px<32;px+=2){const d=Math.hypot(px-15,py-15),n=((px*7+py*13+f*5)%11)/11;if(d<15-f*.4+n*3&&n>f/18){const g=255-Math.round(n*90);x.fillStyle="rgb("+g+","+g+","+g+")";x.fillRect(f*32+px,py,2,2);}}}
+    const fxTex=gl.createTexture();
+    const fxPut=src=>{gl.bindTexture(gl.TEXTURE_2D,fxTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);};
+    fxPut(fxBuiltIn);
+    let fxSim=null,fxSeen=0,fxEmitters=[],fxParts=[],fxData=new Float32Array(6*1024);
+    const fxDraw=(VP,R,U,now)=>{
+      const on=document.querySelector("#setFx").checked;
+      if(sim!==fxSim){fxSim=sim;fxSeen=0;fxEmitters=[];fxParts=[];}
+      const ex=sim.explosions;
+      if(!on){fxSeen=ex.length;fxEmitters=[];fxParts=[];return;}
+      const max=document.querySelector("#setFxLimit").checked?Math.max(100,+document.querySelector("#setFxMax").value||4000):Infinity;
+      for(;fxSeen<ex.length;fxSeen++)fxEmitters.push({e:ex[fxSeen],start:simTick,next:0});
+      for(const m of fxEmitters)for(;m.next<8&&m.start+m.next<=now;m.next++){
+        const born=m.start+m.next;if(now-born>=10)continue;
+        const half=2*(1-m.next/16);
+        for(let i=0;i<6;i++){const j=()=>(Math.random()-Math.random())*4;
+          fxParts.push({x:m.e.x+j(),y:m.e.y+j(),z:m.e.z+j(),half,born,life:6+Math.floor(Math.random()*4),g:.4+Math.random()*.6});}
+      }
+      fxEmitters=fxEmitters.filter(m=>m.next<8);
+      fxParts=fxParts.filter(q=>now-q.born<q.life);
+      if(fxParts.length>max){for(let i=0;i<max;i++){const k=i+Math.floor(Math.random()*(fxParts.length-i)),t=fxParts[i];fxParts[i]=fxParts[k];fxParts[k]=t;}fxParts.length=max;} // thin evenly across all blasts
+      const n=fxParts.length;if(!n)return;
+      if(fxData.length<n*6)fxData=new Float32Array(n*12);
+      for(let i=0;i<n;i++){const q=fxParts[i];fxData.set([q.x,q.y,q.z,q.half,Math.max(0,Math.min(15,Math.floor((now-q.born)/q.life*16))),q.g],i*6);}
+      gl.bindVertexArray(fxVao);gl.useProgram(fxProg);gl.uniformMatrix4fv(fxVP,false,VP);gl.uniform3f(fxR,R.x,R.y,R.z);gl.uniform3f(fxU,U.x,U.y,U.z);
+      gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fxTex);
+      gl.bindBuffer(gl.ARRAY_BUFFER,fxInst);gl.bufferData(gl.ARRAY_BUFFER,fxData.subarray(0,n*6),gl.DYNAMIC_DRAW);
+      gl.drawArraysInstanced(gl.TRIANGLES,0,6,n);
+    };
+    {const save=(id,prop)=>{const el=document.querySelector(id);try{const v=localStorage.getItem(id);if(v!==null)el[prop]=prop==="checked"?v==="1":v;}catch(e){}el.onchange=()=>{try{localStorage.setItem(id,prop==="checked"?(el.checked?"1":"0"):el.value);}catch(e){}};};
+     save("#setFx","checked");save("#setFxLimit","checked");save("#setFxMax","value");}
+    // Optional: real ground textures, downloaded at runtime from Mojang's own servers (nothing is bundled in this file)
+    const mjBox=document.querySelector("#setMojang"),mjNote=document.querySelector("#mojangStatus");
+    const mjList=[[texGrass,"grass_block_top",[135,240,85]],[texGrassSide,"grass_block_side"],[texStone,"stone"],[texBedrock,"bedrock"]];
+    const mjPut=(t,src)=>{gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,src);gl.generateMipmap(gl.TEXTURE_2D);};
+    const mjOriginals=mjList.map(([t])=>{const f=gl.createFramebuffer(),d=new Uint8Array(1024);gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);gl.readPixels(0,0,16,16,gl.RGBA,gl.UNSIGNED_BYTE,d);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);return new ImageData(new Uint8ClampedArray(d.buffer),16,16);});
+    const mjApply=async()=>{
+      try{localStorage.setItem("mojangTex",mjBox.checked?"1":"0");}catch(e){}
+      if(!mjBox.checked){mjList.forEach(([t],i)=>mjPut(t,mjOriginals[i]));fxPut(fxBuiltIn);mjNote.textContent="";return;}
+      mjNote.textContent="Downloading from Mojang…";
+      try{
+        window.mjFiles=window.mjFiles||loadMojangTextures(mjList.map(x=>x[1]).concat("grass_block_side_overlay",Array.from({length:16},(_,i)=>"explosion_"+i)));
+        const files=await window.mjFiles;
+        for(const [t,name,tint] of mjList){
+          const load=async(n,tint)=>{
+            const c=document.createElement("canvas");c.width=c.height=16;const x=c.getContext("2d");
+            x.translate(0,16);x.scale(1,-1);x.drawImage(await createImageBitmap(files[n]),0,0,16,16,0,0,16,16);
+            if(tint){const d=x.getImageData(0,0,16,16);for(let i=0;i<d.data.length;i+=4)for(let k=0;k<3;k++)d.data[i+k]=d.data[i+k]*tint[k]/255;x.putImageData(d,0,0);}
+            return c;
+          };
+          const c=await load(name,tint);
+          if(name==="grass_block_side"){const o=await load("grass_block_side_overlay",mjList[0][2]),x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.drawImage(o,0,0);}
+          if(!mjBox.checked)return;
+          mjPut(t,c);
+        }
+        const strip=document.createElement("canvas");strip.width=512;strip.height=32;
+        for(let i=0;i<16;i++){const img=await createImageBitmap(files["explosion_"+i]);const x=strip.getContext("2d");x.imageSmoothingEnabled=false;x.drawImage(img,i*32,0,32,32);}
+        if(!mjBox.checked)return;
+        fxPut(strip);
+        mjNote.textContent="Using Minecraft textures.";
+      }catch(e){window.mjFiles=null;mjNote.textContent="Couldn’t load from Mojang ("+e.message+"). Using built-in textures.";}
+    };
+    if(mjBox){try{mjBox.checked=localStorage.getItem("mojangTex")!=="0";}catch(e){}mjBox.onchange=mjApply;if(mjBox.checked)mjApply();}
+    const drawTexQuads=(arr,tex)=>{if(!arr.length)return;const d=new Float32Array(arr);gl.bindVertexArray(texVao);gl.useProgram(texProg);gl.uniformMatrix4fv(uVPt,false,VPcur);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uTexLoc,0);gl.bindBuffer(gl.ARRAY_BUFFER,texVbo);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,d.length/6)};
+    const mkTexMesh=()=>{const vbo=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20);gl.bindVertexArray(null);return{vbo,vao,count:0,upload(arr){this.count=arr.length/6;if(this.count){gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW)}}}};
+    const drawTexMesh=(m,tex)=>{if(!m.count)return;gl.bindVertexArray(m.vao);gl.useProgram(texProg);gl.uniformMatrix4fv(uVPt,false,VPcur);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uTexLoc,0);gl.drawArrays(gl.TRIANGLES,0,m.count)};
+    const cMaskM=mkTexMesh(),cGsM=mkTexMesh(),cStM=mkTexMesh(),cBrM=mkTexMesh();
+    let craterSim=null,craterVer=-1,craterY=null;
+    let VPcur=null;
     const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
     const writer=cap=>{let a=new Float32Array(cap),n=0;return{reset(){n=0},push(x,y,z,r,gg,b){if(n+6>a.length){const b2=new Float32Array(a.length*2);b2.set(a);a=b2}a[n++]=x;a[n++]=y;a[n++]=z;a[n++]=r;a[n++]=gg;a[n++]=b},data(){return a.subarray(0,n)},count(){return n/6}}};
     const iw=writer(6*4096),lw=writer(6*4096),tw=writer(6*16384),sw=writer(6*8192);
@@ -3363,9 +3547,11 @@ void main(){
       const aspect=W/H;
       const P=new Float32Array([1/aspect,0,0,0, 0,1,0,0, 0,0,(FAR+NEAR)/(NEAR-FAR),-1, 0,0,(2*FAR*NEAR)/(NEAR-FAR),0]);
       const VP=mul(P,V);
+      VPcur=VP;
       lw.reset();iw.reset();tw.reset();sw.reset();
       const fl=pst.floorY;
-      if(!sim.terrain)gridLinesDraw((x1,z1,x2,z2,c)=>{lw.push(x1,fl,z1,c,c,c);lw.push(x2,fl,z2,c,c,c)});
+      const useTexGround=!sim.terrain&&pvSettings.groundTex!==false;
+      if(!sim.terrain&&!useTexGround)gridLinesDraw((x1,z1,x2,z2,c)=>{lw.push(x1,fl,z1,c,c,c);lw.push(x2,fl,z2,c,c,c)});
       for(const t of sim.tnt){
         const px=t.x+t.vx*f,py=t.y+t.vy*f,pz=t.z+t.vz*f;
         if(Math.trunc(t.fuse/5)%2===0)iw.push(px,py,pz,1,1,1);else iw.push(px,py,pz,221/255,34/255,34/255);
@@ -3384,14 +3570,83 @@ void main(){
         }
       }
       gl.viewport(0,0,W,H);
-      gl.clearColor(bgRGB[0],bgRGB[1],bgRGB[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.clearColor(bgRGB[0],bgRGB[1],bgRGB[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT|gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+      if(useTexGround){
+        const ext=Math.max(0,Math.round(+pvSettings.gridExtent||0));
+        const x0=ext>0?-ext:Math.floor(cam.x)-2048,x1=ext>0?ext:Math.floor(cam.x)+2048;
+        const z0=ext>0?-ext:Math.floor(cam.z)-2048,z1=ext>0?ext:Math.floor(cam.z)+2048;
+        const yTop=fl,yGrassBot=Math.max(-63,fl-1),yStoneBot=-63,yBedBot=-64;
+        const pushQ=(arr,ax,ay,az,au,av,bx,by,bz,bu,bv,cx,cy,cz,cu,cv,dx,dy,dz,du,dv,s)=>{
+          arr.push(ax,ay,az,au,av,s,bx,by,bz,bu,bv,s,cx,cy,cz,cu,cv,s,ax,ay,az,au,av,s,cx,cy,cz,cu,cv,s,dx,dy,dz,du,dv,s);
+        };
+        const gQ=[],gsQ=[],stQ=[],brQ=[],cSt=[],cBr=[],cGs=[],cMask=[];
+        pushQ(gQ,x0,yTop,z0,x0,z0,x1,yTop,z0,x1,z0,x1,yTop,z1,x1,z1,x0,yTop,z1,x0,z1,1.0);
+        pushQ(brQ,x0,yBedBot,z0,x0,z0,x1,yBedBot,z0,x1,z0,x1,yBedBot,z1,x1,z1,x0,yBedBot,z1,x0,z1,0.55);
+        if(ext>0){
+          const sideWall=(ax,az,bx,bz,len,s)=>{
+            if(yTop>yGrassBot)pushQ(gsQ,ax,yGrassBot,az,0,0,bx,yGrassBot,bz,len,0,bx,yTop,bz,len,yTop-yGrassBot,ax,yTop,az,0,yTop-yGrassBot,s);
+            if(yGrassBot>yStoneBot)pushQ(stQ,ax,yStoneBot,az,0,0,bx,yStoneBot,bz,len,0,bx,yGrassBot,bz,len,yGrassBot-yStoneBot,ax,yGrassBot,az,0,yGrassBot-yStoneBot,s);
+            pushQ(brQ,ax,yBedBot,az,0,0,bx,yBedBot,bz,len,0,bx,yStoneBot,bz,len,yStoneBot-yBedBot,ax,yStoneBot,az,0,yStoneBot-yBedBot,s);
+          };
+          sideWall(x0,z0,x1,z0,x1-x0,0.68);
+          sideWall(x1,z0,x1,z1,z1-z0,0.82);
+          sideWall(x1,z1,x0,z1,x1-x0,0.68);
+          sideWall(x0,z1,x0,z0,z1-z0,0.82);
+        }
+        const hasCraters=sim.craters&&sim.craters.size>0;
+        if(sim!==craterSim||sim.craterVer!==craterVer||yTop!==craterY){
+          craterSim=sim;craterVer=sim.craterVer;craterY=yTop;
+          if(hasCraters){
+            for(const [k,hy] of sim.craters){
+              const sep=k.indexOf(","),bx=parseInt(k.slice(0,sep),10),bz=parseInt(k.slice(sep+1),10);
+              const h=hy;
+              if(h>=yTop)continue;
+              pushQ(cMask,bx,yTop,bz,0,0,bx+1,yTop,bz,1,0,bx+1,yTop,bz+1,1,1,bx,yTop,bz+1,0,1,1.0);
+              const flArr=h<=-63?cBr:cSt;
+              pushQ(flArr,bx,h,bz,bx,bz,bx+1,h,bz,bx+1,bz,bx+1,h,bz+1,bx+1,bz+1,bx,h,bz+1,bx,bz+1,0.92);
+              const nWall=(nx,nz,ax,az,cx,cz,s)=>{
+                const nh=sim.flatH(nx,nz);if(nh<=h)return;
+                const gBot=Math.max(h,Math.min(nh,yTop-1));
+                if(nh>gBot)pushQ(cGs,ax,gBot,az,0,0,cx,gBot,cz,1,0,cx,nh,cz,1,nh-gBot,ax,nh,az,0,nh-gBot,s);
+                if(gBot>h)pushQ(cSt,ax,h,az,0,0,cx,h,cz,1,0,cx,gBot,cz,1,gBot-h,ax,gBot,az,0,gBot-h,s);
+              };
+              nWall(bx-1,bz,bx,bz,bx,bz+1,0.78);
+              nWall(bx+1,bz,bx+1,bz+1,bx+1,bz,0.78);
+              nWall(bx,bz-1,bx+1,bz,bx,bz,0.65);
+              nWall(bx,bz+1,bx,bz+1,bx+1,bz+1,0.65);
+            }
+          }
+          cMaskM.upload(cMask);cGsM.upload(cGs);cStM.upload(cSt);cBrM.upload(cBr);
+        }
+        if(cMaskM.count){
+          gl.enable(gl.STENCIL_TEST);
+          gl.stencilFunc(gl.ALWAYS,1,0xFF);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
+          gl.colorMask(false,false,false,false);gl.depthMask(false);
+          drawTexMesh(cMaskM,texGrass);
+          gl.colorMask(true,true,true,true);gl.depthMask(true);
+          gl.stencilFunc(gl.EQUAL,0,0xFF);gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
+          drawTexQuads(gQ,texGrass);
+          gl.disable(gl.STENCIL_TEST);
+        }else{
+          drawTexQuads(gQ,texGrass);
+        }
+        drawTexQuads(gsQ,texGrassSide);
+        drawTexQuads(stQ,texStone);
+        drawTexQuads(brQ,texBedrock);
+        if(hasCraters){
+          drawTexMesh(cGsM,texGrassSide);
+          drawTexMesh(cStM,texStone);
+          drawTexMesh(cBrM,texBedrock);
+        }
+      }
       const tcount=tw.count();
       if(tcount){gl.bindVertexArray(triG.vao);gl.useProgram(flatProg);gl.uniformMatrix4fv(uVPf,false,VP);gl.bindBuffer(gl.ARRAY_BUFFER,triG.vbo);gl.bufferData(gl.ARRAY_BUFFER,tw.data(),gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,tcount)}
       const icount=iw.count();
       if(icount){const d=iw.data();gl.bindVertexArray(cubeVao);gl.useProgram(instProg);gl.uniformMatrix4fv(uVPi,false,VP);gl.bindBuffer(gl.ARRAY_BUFFER,instVbo);if(instCap<d.length){instCap=d.length;gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW)}else gl.bufferSubData(gl.ARRAY_BUFFER,0,d);gl.drawArraysInstanced(gl.TRIANGLES,0,36,icount)}
       const lcount=lw.count();
       if(lcount){gl.bindVertexArray(lineG.vao);gl.useProgram(flatProg);gl.uniformMatrix4fv(uVPf,false,VP);gl.bindBuffer(gl.ARRAY_BUFFER,lineG.vbo);gl.bufferData(gl.ARRAY_BUFFER,lw.data(),gl.DYNAMIC_DRAW);gl.drawArrays(gl.LINES,0,lcount)}
+      fxDraw(VP,R,U,simTick+f);
       const exn=sim.explosions.length;
       if(pvSettings.rings&&exn){
         if(ringData.length<exn*3)ringData=new Float32Array(Math.max(exn*3,ringData.length*2));
@@ -4048,7 +4303,7 @@ function updateBlkInspector(block,refreshOnly){
 <small>Blocks run once from top to bottom starting here. Put blocks inside this block; a "repeat" block runs everything inside it N times, and a "for i = ... to ... step ..." block runs with a counter i. Press Run ▶ to test in the 3D preview (Esc or Exit comes back here).</small>`;
       $("#bPayY").addEventListener("input",()=>{blkRunCfg.payloadY=clamp(Math.round(+$("#bPayY").value||0),-64,319);saveBlkCfg();});
       $("#bEven").addEventListener("change",()=>{blkRunCfg.even=$("#bEven").checked;saveBlkCfg();});
-      $("#bVel").addEventListener("change",()=>{blkRunCfg.showVel=$("#bVel").checked;saveBlkCfg();});
+      $("#bVel").addEventListener("change",()=>{blkRunCfg.showVel=$("#bVel").checked;pvSettings.showVel=blkRunCfg.showVel;savePvSettings();saveBlkCfg();});
     }else{body.innerHTML='<small>No settings for this block.</small>';}
     return;
   }
