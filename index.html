@@ -2808,16 +2808,30 @@ class Terrain{ // top surface height of each block column; same seed + settings 
 }
 class TNT{constructor(order){this.order=order;this.x=this.y=this.z=0;this.vx=this.vy=this.vz=0;this.fuse=80;this.loaded=false;this.removed=false;this.b=[0,0,0];}}
 class Simulator{
-  constructor(payloadY,list,floorY=0,terrain=null){this.payloadY=payloadY;this.floor=floorY;this.terrain=terrain;this.tnt=list;this.explosions=[];this.craters=new Map();this.craterVer=0;this.blocksDestroyed=0;this.groups=new Map();
+  constructor(payloadY,list,floorY=0,terrain=null){this.payloadY=payloadY;this.floor=floorY;this.terrain=terrain;this.tnt=list;this.explosions=[];this.craters=new Map();this.craterVer=0;this.chunks=new Map();this.dirty=new Set();this.blocksDestroyed=0;this.groups=new Map();
     for(const t of list){t.b=bucketOf(t.x,t.y,t.z);const k=key(t.b);if(!this.groups.has(k))this.groups.set(k,new Set());this.groups.get(k).add(t);}}
-  flatH(bx,bz){if(typeof pvSettings!=="undefined"&&pvSettings.groundTex===false)return this.floor;const v=this.craters.get(bx+","+bz);return v===undefined?this.floor:v}
-  groundH(x,z){if(this.terrain)return this.terrain.maxH(x,z);
-    if(!this.craters.size)return this.floor;
-    const x0=Math.floor(x-.49),x1=Math.floor(x+.49),z0=Math.floor(z-.49),z1=Math.floor(z+.49);let m=this.flatH(x0,z0);
-    if(x1!==x0)m=Math.max(m,this.flatH(x1,z0));if(z1!==z0){m=Math.max(m,this.flatH(x0,z1));if(x1!==x0)m=Math.max(m,this.flatH(x1,z1))}return m}
+  // craters: "x,z" -> bitmask of destroyed blocks, bit (y+64). Everything else below the floor is solid.
+  column(bx,bz){if(typeof pvSettings!=="undefined"&&pvSettings.groundTex===false)return undefined;return this.craters.get(bx+","+bz)}
+  static gone(c,y){const i=y+64;return i>=0&&i<384&&(c[i>>5]>>>(i&31)&1)===1}
+  solid(c,y){return y<this.floor&&!(c&&Simulator.gone(c,y))}
+  // Surface under the feet in one column (or the way out, if the feet are inside a block)
+  colFloor(c,y){let k=Math.floor(y+1e-7);if(this.solid(c,k)){while(this.solid(c,k))k++;return k}
+    k=Math.min(k,this.floor)-1;while(k>-64&&!this.solid(c,k))k--;return k+1}
+  colCeil(c,y){for(let k=Math.ceil(y-1e-7);k<this.floor;k++)if(this.solid(c,k))return k;return Infinity}
+  floorAt(x,z,y){let m=-Infinity;for(let bx=Math.floor(x-.49),x1=Math.floor(x+.49);bx<=x1;bx++)for(let bz=Math.floor(z-.49),z1=Math.floor(z+.49);bz<=z1;bz++)m=Math.max(m,this.colFloor(this.column(bx,bz),y));return m}
+  ceilAt(x,z,y){let m=Infinity;for(let bx=Math.floor(x-.49),x1=Math.floor(x+.49);bx<=x1;bx++)for(let bz=Math.floor(z-.49),z1=Math.floor(z+.49);bz<=z1;bz++)m=Math.min(m,this.colCeil(this.column(bx,bz),y));return m}
+  blocked(x,z,y){for(let bx=Math.floor(x-.49),x1=Math.floor(x+.49);bx<=x1;bx++)for(let bz=Math.floor(z-.49),z1=Math.floor(z+.49);bz<=z1;bz++){const c=this.column(bx,bz);
+    for(let k=Math.floor(y+1e-7),top=Math.min(this.floor-1,Math.floor(y+.98));k<=top;k++)if(this.solid(c,k))return true}return false}
+  groundH(x,z){return this.terrain?this.terrain.maxH(x,z):this.floor}
   carveFlat(cx,cy,cz,r=4){if(typeof pvSettings!=="undefined"&&pvSettings.groundTex===false)return;const x0=Math.floor(cx-r),x1=Math.ceil(cx+r),z0=Math.floor(cz-r),z1=Math.ceil(cz+r),r2=r*r;
     for(let bx=x0;bx<=x1;bx++){const dx=(bx+0.5)-cx;for(let bz=z0;bz<=z1;bz++){const dz=(bz+0.5)-cz,d2=dx*dx+dz*dz;if(d2>r2)continue;
-      const ny=Math.max(-63,Math.floor(cy-Math.sqrt(r2-d2))),cur=this.flatH(bx,bz);if(ny<cur){this.craters.set(bx+","+bz,ny);this.blocksDestroyed+=cur-ny;this.craterVer++;}}}}
+      const h=Math.sqrt(r2-d2),lo=Math.max(-63,Math.floor(cy-h)),hi=Math.min(this.floor,Math.ceil(cy+h),320);if(lo>=hi)continue;
+      const k=bx+","+bz;let c=this.craters.get(k);if(!c){c=new Uint32Array(12);this.craters.set(k,c);const ck=(bx>>5)+","+(bz>>5);let l=this.chunks.get(ck);if(!l)this.chunks.set(ck,l=[]);l.push(k);}
+      const before=this.blocksDestroyed;
+      for(let i=lo+64,end=hi+64;i<end;){const w=i>>5,b=i&31,n=Math.min(32-b,end-i),mask=n===32?0xFFFFFFFF:((1<<n)-1)<<b;
+        let add=(mask&~c[w])>>>0;if(add){c[w]|=mask;this.craterVer++;add-=(add>>>1)&0x55555555;add=(add&0x33333333)+((add>>>2)&0x33333333);this.blocksDestroyed+=Math.imul((add+(add>>>4))&0x0F0F0F0F,0x01010101)>>>24;}i+=n;}
+      if(this.blocksDestroyed!==before){const X=bx>>5,Z=bz>>5;this.dirty.add(X+","+Z); // neighbours too when on a chunk edge
+        if((bx&31)===0)this.dirty.add((X-1)+","+Z);if((bx&31)===31)this.dirty.add((X+1)+","+Z);if((bz&31)===0)this.dirty.add(X+","+(Z-1));if((bz&31)===31)this.dirty.add(X+","+(Z+1));}}}}
   tick(first=false){for(const t of this.tnt)this.tickTNT(t,first);
     this.tnt=this.tnt.filter(t=>{if(t.removed){const g=this.groups.get(key(t.b));if(g)g.delete(t);return false}return true});}
   injectBatch(list){
@@ -2835,17 +2849,23 @@ class Simulator{
   tickTNT(t,first){
     t.loaded=true;t.vy-=0.04;const T=this.terrain,useC=!!T||this.craters.size>0;
     if(!useC){t.x+=t.vx;t.y+=t.vy;t.z+=t.vz}
-    else{ // Minecraft order: Y, then X, then Z; a column taller than the TNT's feet blocks horizontal movement
+    else if(T){ // Minecraft order: Y, then X, then Z; a column taller than the TNT's feet blocks horizontal movement
       t.y+=t.vy;const g0=this.groundH(t.x,t.z);if(t.y<g0){t.y=g0;if(t.vy<0)t.vy=0}
       const nx=t.x+t.vx;if(this.groundH(nx,t.z)>t.y+1e-7)t.vx=0;else t.x=nx;
       const nz=t.z+t.vz;if(this.groundH(t.x,nz)>t.y+1e-7)t.vz=0;else t.z=nz}
+    else{ // flat ground with holes and caves: same order, with floors, ceilings and walls
+      const g0=this.floorAt(t.x,t.z,t.y);let ny=t.y+t.vy;
+      if(t.vy>0){const top=this.ceilAt(t.x,t.z,t.y+.98)-.98;if(ny>top){ny=Math.max(t.y,top);t.vy=0}}
+      if(ny<g0){ny=g0;if(t.vy<0)t.vy=0}t.y=ny;
+      const nx=t.x+t.vx;if(this.blocked(nx,t.z,t.y))t.vx=0;else t.x=nx;
+      const nz=t.z+t.vz;if(this.blocked(t.x,nz,t.y))t.vz=0;else t.z=nz}
     const nb=bucketOf(t.x,t.y,t.z);
     if(nb[0]!==t.b[0]||nb[1]!==t.b[1]||nb[2]!==t.b[2]){
       const og=this.groups.get(key(t.b));if(og&&og.delete(t)&&!t.removed){const k=key(nb);if(!this.groups.has(k))this.groups.set(k,new Set());this.groups.get(k).add(t);}
       t.b=nb;}
     if(first)t.vx=t.vy=t.vz=0;
     t.vx*=0.98;t.vy*=0.98;t.vz*=0.98;
-    const gr=useC?this.groundH(t.x,t.z):this.floor;if(t.y<=gr){t.y=gr;t.vx*=0.7;t.vz*=0.7;t.vy=0;}
+    const gr=!useC?this.floor:T?this.groundH(t.x,t.z):this.floorAt(t.x,t.z,t.y);if(t.y<=gr){t.y=gr;t.vx*=0.7;t.vz*=0.7;t.vy=0;}
     if(--t.fuse<=0){t.removed=true;this.explode(t);}
   }
   explode(t){
@@ -3477,10 +3497,12 @@ void main(){vec4 c=texture(uTex,vUV);if(c.a<0.1)discard;outC=vec4(c.rgb*vG,1.0);
       if(!on){fxSeen=ex.length;fxEmitters=[];fxParts=[];return;}
       const max=document.querySelector("#setFxLimit").checked?Math.max(100,+document.querySelector("#setFxMax").value||4000):Infinity;
       for(;fxSeen<ex.length;fxSeen++)fxEmitters.push({e:ex[fxSeen],start:simTick,next:0});
+      let due=0;for(const m of fxEmitters)due+=Math.max(0,Math.min(8,Math.floor(now-m.start)+1)-Math.max(m.next,Math.ceil(now-m.start-10)))*6;
+      const keep=Math.min(1,max/Math.max(1,due));
       for(const m of fxEmitters)for(;m.next<8&&m.start+m.next<=now;m.next++){
         const born=m.start+m.next;if(now-born>=10)continue;
         const half=2*(1-m.next/16);
-        for(let i=0;i<6;i++){const j=()=>(Math.random()-Math.random())*4;
+        for(let i=0;i<6;i++){if(keep<1&&Math.random()>=keep)continue;const j=()=>(Math.random()-Math.random())*4;
           fxParts.push({x:m.e.x+j(),y:m.e.y+j(),z:m.e.z+j(),half,born,life:6+Math.floor(Math.random()*4),g:.4+Math.random()*.6});}
       }
       fxEmitters=fxEmitters.filter(m=>m.next<8);
@@ -3531,7 +3553,9 @@ void main(){vec4 c=texture(uTex,vUV);if(c.a<0.1)discard;outC=vec4(c.rgb*vG,1.0);
     const drawTexQuads=(arr,tex)=>{if(!arr.length)return;const d=new Float32Array(arr);gl.bindVertexArray(texVao);gl.useProgram(texProg);gl.uniformMatrix4fv(uVPt,false,VPcur);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uTexLoc,0);gl.bindBuffer(gl.ARRAY_BUFFER,texVbo);gl.bufferData(gl.ARRAY_BUFFER,d,gl.DYNAMIC_DRAW);gl.drawArrays(gl.TRIANGLES,0,d.length/6)};
     const mkTexMesh=()=>{const vbo=gl.createBuffer(),vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,24,0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,24,12);gl.enableVertexAttribArray(2);gl.vertexAttribPointer(2,1,gl.FLOAT,false,24,20);gl.bindVertexArray(null);return{vbo,vao,count:0,upload(arr){this.count=arr.length/6;if(this.count){gl.bindBuffer(gl.ARRAY_BUFFER,this.vbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW)}}}};
     const drawTexMesh=(m,tex)=>{if(!m.count)return;gl.bindVertexArray(m.vao);gl.useProgram(texProg);gl.uniformMatrix4fv(uVPt,false,VPcur);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.uniform1i(uTexLoc,0);gl.drawArrays(gl.TRIANGLES,0,m.count)};
-    const cMaskM=mkTexMesh(),cGsM=mkTexMesh(),cStM=mkTexMesh(),cBrM=mkTexMesh();
+    // Crater meshes are kept per 32x32 chunk and rebuilt a few at a time, nearest to the camera first
+    const chunkMesh=new Map(),pending=new Set();
+    const freeMeshes=()=>{for(const m of chunkMesh.values())for(const q of m){gl.deleteBuffer(q.vbo);gl.deleteVertexArray(q.vao);}chunkMesh.clear();pending.clear();};
     let craterSim=null,craterVer=-1,craterY=null;
     let VPcur=null;
     const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
@@ -3595,35 +3619,53 @@ void main(){vec4 c=texture(uTex,vUV);if(c.a<0.1)discard;outC=vec4(c.rgb*vG,1.0);
           sideWall(x0,z1,x0,z0,z1-z0,0.82);
         }
         const hasCraters=sim.craters&&sim.craters.size>0;
-        if(sim!==craterSim||sim.craterVer!==craterVer||yTop!==craterY){
-          craterSim=sim;craterVer=sim.craterVer;craterY=yTop;
-          if(hasCraters){
-            for(const [k,hy] of sim.craters){
+        if(sim!==craterSim||yTop!==craterY){craterSim=sim;craterY=yTop;freeMeshes();for(const ck of sim.chunks.keys())pending.add(ck);sim.dirty.clear();}
+        for(const ck of sim.dirty)if(sim.chunks.has(ck))pending.add(ck);
+        sim.dirty.clear();
+        if(pending.size){
+          const dist=ck=>{const [X,Z]=ck.split(",");return (X*32+16-cam.x)**2+(Z*32+16-cam.z)**2;};
+          const order=[...pending].sort((a,b)=>dist(a)-dist(b)),t0=performance.now();
+          for(const ck of order){
+            pending.delete(ck);
+            const cSt=[],cBr=[],cGs=[],cMask=[];
+            for(const k of sim.chunks.get(ck)){
+              const c=sim.craters.get(k);
+
               const sep=k.indexOf(","),bx=parseInt(k.slice(0,sep),10),bz=parseInt(k.slice(sep+1),10);
-              const h=hy;
-              if(h>=yTop)continue;
-              pushQ(cMask,bx,yTop,bz,0,0,bx+1,yTop,bz,1,0,bx+1,yTop,bz+1,1,1,bx,yTop,bz+1,0,1,1.0);
-              const flArr=h<=-63?cBr:cSt;
-              pushQ(flArr,bx,h,bz,bx,bz,bx+1,h,bz,bx+1,bz,bx+1,h,bz+1,bx+1,bz+1,bx,h,bz+1,bx,bz+1,0.92);
-              const nWall=(nx,nz,ax,az,cx,cz,s)=>{
-                const nh=sim.flatH(nx,nz);if(nh<=h)return;
-                const gBot=Math.max(h,Math.min(nh,yTop-1));
-                if(nh>gBot)pushQ(cGs,ax,gBot,az,0,0,cx,gBot,cz,1,0,cx,nh,cz,1,nh-gBot,ax,nh,az,0,nh-gBot,s);
-                if(gBot>h)pushQ(cSt,ax,h,az,0,0,cx,h,cz,1,0,cx,gBot,cz,1,gBot-h,ax,gBot,az,0,gBot-h,s);
+              const flat=(arr,y,s)=>pushQ(arr,bx,y,bz,bx,bz,bx+1,y,bz,bx+1,bz,bx+1,y,bz+1,bx+1,bz+1,bx,y,bz+1,bx,bz+1,s);
+              let first=0,last=11;while(first<12&&!c[first])first++;while(last>=0&&!c[last])last--;
+              const n0=sim.column(bx-1,bz),n1=sim.column(bx+1,bz),n2=sim.column(bx,bz-1),n3=sim.column(bx,bz+1);
+              const walls=(n,y,e,ax,az,cx,cz,sh)=>{
+                if(n){let same=true;for(let w=first;w<=last;w++)if(c[w]&~n[w]){same=false;break;}if(same)return;}
+                for(let w=y;w<e;w++){
+                  if(!sim.solid(n,w))continue;
+                  let v=w+1;while(v<e&&sim.solid(n,v))v++;
+                  const g=Math.max(w,Math.min(v,yTop-1));
+                  if(v>g)pushQ(cGs,ax,g,az,0,0,cx,g,cz,1,0,cx,v,cz,1,v-g,ax,v,az,0,v-g,sh);
+                  if(g>w)pushQ(cSt,ax,w,az,0,0,cx,w,cz,1,0,cx,g,cz,1,g-w,ax,g,az,0,g-w,sh);
+                  w=v;
+                }
               };
-              nWall(bx-1,bz,bx,bz,bx,bz+1,0.78);
-              nWall(bx+1,bz,bx+1,bz+1,bx+1,bz,0.78);
-              nWall(bx,bz-1,bx+1,bz,bx,bz,0.65);
-              nWall(bx,bz+1,bx,bz+1,bx+1,bz+1,0.65);
+              for(let y=Math.max(-63,first*32-64),end=Math.min(yTop,(last+1)*32-64);y<end;y++){
+                if(!Simulator.gone(c,y))continue;
+                let e=y+1;while(e<yTop&&Simulator.gone(c,e))e++;
+                flat(y<=-63?cBr:cSt,y,0.92);
+                if(e<yTop)flat(cSt,e,0.55);else pushQ(cMask,bx,yTop,bz,0,0,bx+1,yTop,bz,1,0,bx+1,yTop,bz+1,1,1,bx,yTop,bz+1,0,1,1.0);
+                walls(n0,y,e,bx,bz,bx,bz+1,0.78);walls(n1,y,e,bx+1,bz+1,bx+1,bz,0.78);
+                walls(n2,y,e,bx+1,bz,bx,bz,0.65);walls(n3,y,e,bx,bz+1,bx+1,bz+1,0.65);
+                y=e;
+              }
             }
+            let m=chunkMesh.get(ck);if(!m)chunkMesh.set(ck,m=[mkTexMesh(),mkTexMesh(),mkTexMesh(),mkTexMesh()]);
+            m[0].upload(cMask);m[1].upload(cGs);m[2].upload(cSt);m[3].upload(cBr);
+            if(performance.now()-t0>8)break;
           }
-          cMaskM.upload(cMask);cGsM.upload(cGs);cStM.upload(cSt);cBrM.upload(cBr);
         }
-        if(cMaskM.count){
+        if(chunkMesh.size){
           gl.enable(gl.STENCIL_TEST);
           gl.stencilFunc(gl.ALWAYS,1,0xFF);gl.stencilOp(gl.KEEP,gl.KEEP,gl.REPLACE);
           gl.colorMask(false,false,false,false);gl.depthMask(false);
-          drawTexMesh(cMaskM,texGrass);
+          for(const m of chunkMesh.values())drawTexMesh(m[0],texGrass);
           gl.colorMask(true,true,true,true);gl.depthMask(true);
           gl.stencilFunc(gl.EQUAL,0,0xFF);gl.stencilOp(gl.KEEP,gl.KEEP,gl.KEEP);
           drawTexQuads(gQ,texGrass);
@@ -3635,9 +3677,9 @@ void main(){vec4 c=texture(uTex,vUV);if(c.a<0.1)discard;outC=vec4(c.rgb*vG,1.0);
         drawTexQuads(stQ,texStone);
         drawTexQuads(brQ,texBedrock);
         if(hasCraters){
-          drawTexMesh(cGsM,texGrassSide);
-          drawTexMesh(cStM,texStone);
-          drawTexMesh(cBrM,texBedrock);
+          for(const m of chunkMesh.values())drawTexMesh(m[1],texGrassSide);
+          for(const m of chunkMesh.values())drawTexMesh(m[2],texStone);
+          for(const m of chunkMesh.values())drawTexMesh(m[3],texBedrock);
         }
       }
       const tcount=tw.count();

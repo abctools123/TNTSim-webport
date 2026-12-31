@@ -19,7 +19,7 @@
 
 ## HTML/Canvas port
 
-- Origin: community-shared HTML file (Discord); original author unknown.
+- Origin: i hae no idea i found this file on discord
 - No license information was provided with it. Credit as "community HTML version,
   original author unknown" and update if the author is identified.
 
